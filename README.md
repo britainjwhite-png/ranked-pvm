@@ -1,2 +1,37 @@
-# Example
-An example greeter plugin
+# Ranked PvM
+
+Skill ranks for **The Fractured Archive**, starting with the Taxpayers clan.
+
+After each room, Ranked PvM records **your own** stats (damage, specs used, damage taken, deaths, gear switches) and
+shows them in a side panel, along with your TFA rank: tier, SR, the change from your last raid and the SR to your next
+tier. Ranks are worked out on the Ranked PvM server from the clan's raids and update hourly.
+
+Nothing is shown during a fight. The plugin only records and shows results after a room ends.
+
+## Features
+
+- **Side panel:** your tier and SR, SR from your last raid, SR to the next tier, best skill and what to work on, your last room.
+- **Rank overlay** (optional, off by default): your tier emblem and SR on screen; hidden in the raid unless you turn that on.
+- **Party ranks** (optional, off by default): if you turn on *Share my rank with my party*, players in your RuneLite party who
+  also use Ranked PvM see your tier and SR. Ranks are signed by the server, so a typed-in rank won't show.
+- **Open my report card:** opens your latest nightly report card.
+- **Room logs:** a file per room in `.runelite/plugin-data/ranked-pvm/tfa/` on your PC.
+
+## What is uploaded, and where
+
+Uploads are **off by default**. Turn on *Upload rooms for TFA ranks* to send rooms to `https://api.rankedpvm.com`.
+
+- **Sent:** your own room record: room name and time, your character name, your damage, hits, specs, damage taken, deaths,
+  gear item ids, attack animations, and HP/prayer/spec energy per tick.
+- **Never sent:** anything about other players (names, gear, positions), chat, your account details.
+- **Linking:** the panel shows a 6-letter code; typing `/link CODE` in the Taxpayers Discord ties this PC to your Discord
+  account. The server keeps only a fingerprint of this PC's key.
+- **Your IP address** is seen by the server when you upload, as with any website. It is not stored or logged.
+- **Party ranks** go over RuneLite's own party service, only to players in your party, and only if you turned sharing on.
+
+To stop: turn uploads off. To unlink or have your uploads deleted, ask in the Taxpayers Discord.
+
+## Rules
+
+Ranked PvM follows the RuneLite Plugin Hub rules and Jagex's third-party client guidelines: no in-fight indicators,
+predictions or advice, and no data about other players unless they share their own rank.

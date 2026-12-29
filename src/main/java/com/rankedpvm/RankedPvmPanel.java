@@ -137,7 +137,7 @@ class RankedPvmPanel extends PluginPanel
 			{
 				rank.setText("Not ranked yet");
 				rank.setIcon(null);
-				rankDetail.setText(wrap("Ranks update hourly from the clan's raids."));
+				rankDetail.setText(wrap("Ranks are for signed-up Taxpayers players for now (react on the sign-up post in #tfa-start-here). They update hourly."));
 				return;
 			}
 			String delta = change == null || change == 0 ? "" : (change > 0 ? " (+" + change + ")" : " (" + change + ")");
