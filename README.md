@@ -1,10 +1,12 @@
 # Ranked PvM
 
+[![Build and test](https://github.com/britainjwhite-png/ranked-pvm/actions/workflows/build.yml/badge.svg)](https://github.com/britainjwhite-png/ranked-pvm/actions/workflows/build.yml)
+
 Skill ranks for **The Fractured Archive**.
 
 After each room, Ranked PvM records **your own** stats (damage, specs used, damage taken, deaths, gear switches) and
 shows them in a side panel, along with your TFA rank: tier, SR, the change from your last raid and the SR to your next
-tier. Ranks are worked out on the Ranked PvM server and update hourly. See [how TFA ranks work](https://rankedpvm.com/ranks/).
+tier. Ranks are worked out on the Ranked PvM server and update a few minutes after each raid. See [how TFA ranks work](https://rankedpvm.com/ranks/).
 
 ## Who gets what
 
@@ -31,6 +33,24 @@ Nothing is shown during a fight. The plugin only records and shows results after
 - **How ranks work:** the six tiers, what counts and how to climb.
 - **Room logs:** a file per room in `.runelite/plugin-data/ranked-pvm/tfa/` on your PC.
 
+## How it's built, and how it's checked
+
+Ranked PvM is written by Downfall Os with **Claude Code**, Anthropic's AI coding tool. We'd rather say that up
+front. What should give you confidence is the checking, which you can see and repeat yourself:
+
+- **Checked against Combat Logger.** 15 rooms from 3 full raids were compared with the same rooms logged independently
+  by the Combat Logger plugin on runelogs.com. In all 15, damage, specs and deaths agree exactly. The few small differences
+  are explained in [VALIDATION.md](VALIDATION.md), along with a script to check your own raids.
+- **Unit tests on every change.** GitHub builds the plugin and runs the tests on every push (the badge above). They
+  cover reading the end-of-room message, trimming each room to its official time, how damage taken is counted, the
+  room map, and the party-rank signatures. One test runs a real recorded room and checks it against Combat Logger.
+- **Tested in game** by the author before each release. Automated tests can't replace that.
+- **Built to RuneLite's rules.** [AGENTS.md](AGENTS.md) comes from RuneLite's [example-plugin](https://github.com/runelite/example-plugin) template: it's RuneLite's own guidance for AI coding tools, and the
+  plugin follows it.
+- **Every change is logged** in [CHANGELOG.md](CHANGELOG.md), including the bugs that checking found.
+- **Open to review.** The code is here to read. Bug reports and questions are welcome in
+  [Issues](https://github.com/britainjwhite-png/ranked-pvm/issues).
+
 ## What is uploaded, and where
 
 Uploads are **off by default**. Turn on *Upload rooms for TFA ranks* to send rooms to `https://api.rankedpvm.com`.
@@ -42,6 +62,17 @@ Uploads are **off by default**. Turn on *Upload rooms for TFA ranks* to send roo
   account. The server keeps only a fingerprint of this PC's key.
 - **Your IP address** is seen by the server when you upload, as with any website. It is not stored or logged.
 - **Party ranks** go over RuneLite's own party service, only to players in your party, and only if you turned sharing on.
+
+### On the server
+
+- **Kept:** each install's id; a SHA-256 fingerprint of its key (never the key itself); the character name it uploads
+  for (an install stays tied to its first name); the Discord account it's linked to, if you linked; and your room records.
+- **Not kept:** IP addresses. The web server and the API keep no request logs.
+- **Checks on every upload:** the server refuses rooms it doesn't know, impossible lengths, rows of the wrong shape,
+  and damage totals that don't add up to the hits listed. Each install can upload at most 60 rooms an hour.
+- **Ranks** are worked out from public raids on runelogs.com, so a raid only counts if Combat Logger logged it.
+- **Party badges** are signed by the server with a private key that never leaves it. The plugin checks the signature,
+  that the badge is under 48 hours old, and that it matches the teammate's name.
 
 To stop: turn uploads off. To unlink or have your uploads deleted, contact Downfall Os.
 
