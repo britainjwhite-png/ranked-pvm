@@ -20,6 +20,18 @@ public interface RankedPvmConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "uploadRooms",
+		name = "Upload rooms for TFA ranks",
+		description = "Send your own stats for each room to the Ranked PvM server (api.rankedpvm.com) so they count toward your TFA rank. Only your own stats are sent.",
+		warning = "This feature submits your IP address to a 3rd-party server not controlled or verified by RuneLite developers",
+		position = 0
+	)
+	default boolean uploadRooms()
+	{
+		return false;
+	}
+
+	@ConfigItem(
 		keyName = "chatSummary",
 		name = "Room summary in chat",
 		description = "After each room, show your damage, specs used, damage taken and deaths in the chatbox."

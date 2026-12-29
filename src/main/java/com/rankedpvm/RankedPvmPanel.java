@@ -1,0 +1,162 @@
+package com.rankedpvm;
+
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Font;
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
+import net.runelite.client.ui.ColorScheme;
+import net.runelite.client.ui.FontManager;
+import net.runelite.client.ui.PluginPanel;
+
+/**
+ * Side panel: your rank, your last room, and the code for /link. Shown only between fights; it never gives
+ * in-fight advice. All updates go through SwingUtilities.invokeLater.
+ */
+class RankedPvmPanel extends PluginPanel
+{
+	private final JLabel status = label("", FontManager.getRunescapeSmallFont(), Color.LIGHT_GRAY);
+	private final JLabel rank = label("", FontManager.getRunescapeBoldFont(), new Color(232, 180, 60));
+	private final JLabel rankDetail = label("", FontManager.getRunescapeSmallFont(), Color.WHITE);
+	private final JLabel link = label("", FontManager.getRunescapeSmallFont(), Color.WHITE);
+	private final JLabel lastRoom = label("No room recorded yet this session.", FontManager.getRunescapeSmallFont(), Color.LIGHT_GRAY);
+	final JButton newCode = new JButton("New link code");
+	final JButton refresh = new JButton("Refresh");
+
+	RankedPvmPanel()
+	{
+		super(false);
+		setLayout(new BorderLayout());
+		setBackground(ColorScheme.DARK_GRAY_COLOR);
+		JPanel body = new JPanel();
+		body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
+		body.setBackground(ColorScheme.DARK_GRAY_COLOR);
+		body.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+
+		body.add(label("Ranked PvM", FontManager.getRunescapeBoldFont(), Color.WHITE));
+		body.add(Box.createVerticalStrut(4));
+		body.add(status);
+		body.add(Box.createVerticalStrut(12));
+		body.add(section("Your TFA rank"));
+		body.add(rank);
+		body.add(rankDetail);
+		body.add(Box.createVerticalStrut(12));
+		body.add(section("Last room"));
+		body.add(lastRoom);
+		body.add(Box.createVerticalStrut(12));
+		body.add(section("Discord"));
+		body.add(link);
+		body.add(Box.createVerticalStrut(6));
+		newCode.setAlignmentX(LEFT_ALIGNMENT);
+		body.add(newCode);
+		body.add(Box.createVerticalStrut(12));
+		refresh.setAlignmentX(LEFT_ALIGNMENT);
+		body.add(refresh);
+		add(body, BorderLayout.NORTH);
+		showUploadsOff();
+	}
+
+	private static JLabel label(String text, Font font, Color color)
+	{
+		JLabel l = new JLabel(text);
+		l.setFont(font);
+		l.setForeground(color);
+		l.setAlignmentX(LEFT_ALIGNMENT);
+		return l;
+	}
+
+	private static JLabel section(String text)
+	{
+		JLabel l = label(text.toUpperCase(), FontManager.getRunescapeSmallFont(), ColorScheme.LIGHT_GRAY_COLOR.darker());
+		l.setBorder(BorderFactory.createEmptyBorder(0, 0, 2, 0));
+		return l;
+	}
+
+	private static String wrap(String text)
+	{
+		return "<html><body style='width:170px'>" + text + "</body></html>";
+	}
+
+	void showUploadsOff()
+	{
+		later(() ->
+		{
+			status.setText(wrap("Recording your rooms on this PC. Turn on <b>Upload rooms for TFA ranks</b> in the plugin settings to see your rank here."));
+			rank.setText("");
+			rankDetail.setText("");
+			link.setText("");
+			newCode.setVisible(false);
+		});
+	}
+
+	void showStatus(String text)
+	{
+		later(() -> status.setText(wrap(text)));
+	}
+
+	void showLinkCode(String code)
+	{
+		later(() ->
+		{
+			link.setText(wrap("Type <b>/link " + code + "</b> in the Taxpayers Discord to link this PC to your account. The code lasts 15 minutes."));
+			newCode.setVisible(true);
+		});
+	}
+
+	void showLinked()
+	{
+		later(() ->
+		{
+			link.setText(wrap("Linked to your Discord account."));
+			newCode.setVisible(false);
+		});
+	}
+
+	void showRank(String tier, Integer sr, Integer change, String status, String best, String workOn, Integer raids)
+	{
+		later(() ->
+		{
+			if (sr == null)
+			{
+				rank.setText("Not ranked yet");
+				rankDetail.setText(wrap("Ranks update hourly from the clan's raids."));
+				return;
+			}
+			String delta = change == null || change == 0 ? "" : (change > 0 ? " (+" + change + ")" : " (" + change + ")");
+			rank.setText((tier == null ? "" : tier + " · ") + sr + " SR" + delta);
+			StringBuilder sb = new StringBuilder();
+			if ("provisional".equals(status))
+			{
+				sb.append("Placement raids still to go.<br>");
+			}
+			if (best != null)
+			{
+				sb.append("Best skill: ").append(best).append("<br>");
+			}
+			if (workOn != null)
+			{
+				sb.append("Work on: ").append(workOn).append("<br>");
+			}
+			if (raids != null)
+			{
+				sb.append("Ranked raids: ").append(raids);
+			}
+			rankDetail.setText(wrap(sb.toString()));
+		});
+	}
+
+	void showLastRoom(String text)
+	{
+		later(() -> lastRoom.setText(wrap(text)));
+	}
+
+	private static void later(Runnable r)
+	{
+		SwingUtilities.invokeLater(r);
+	}
+}

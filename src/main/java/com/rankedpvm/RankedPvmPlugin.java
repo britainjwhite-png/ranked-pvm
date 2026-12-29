@@ -1,8 +1,15 @@
 package com.rankedpvm;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.inject.Provides;
+import java.io.BufferedReader;
+import java.nio.file.attribute.FileTime;
 import java.text.SimpleDateFormat;
+import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import java.util.Date;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.regex.Matcher;
@@ -32,6 +39,11 @@ import net.runelite.api.events.VarbitChanged;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.client.config.ConfigManager;
+import net.runelite.client.events.ConfigChanged;
+import net.runelite.client.ui.ClientToolbar;
+import net.runelite.client.ui.NavigationButton;
+import net.runelite.client.util.ImageUtil;
+import okhttp3.OkHttpClient;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
@@ -66,6 +78,20 @@ public class RankedPvmPlugin extends Plugin
 	@Inject
 	private ScheduledExecutorService executor;
 
+	@Inject
+	private OkHttpClient httpClient;
+
+	@Inject
+	private ClientToolbar clientToolbar;
+
+	private ApiClient api;
+	private RankedPvmPanel panel;
+	private NavigationButton navButton;
+	/** this PC's install secret for api.rankedpvm.com; kept in plugin-data, never in config (config syncs to the cloud) */
+	private volatile String secret;
+	private volatile boolean requestingInstall;
+	private static final long PENDING_MAX_AGE_MS = 7L * 24 * 3600 * 1000;
+
 	private RoomRecord current;
 	/** Region of a room that just ended, so we don't start a new record until the player leaves it */
 	private int finishedRegion = -1;
@@ -74,12 +100,30 @@ public class RankedPvmPlugin extends Plugin
 	@Override
 	protected void startUp()
 	{
+		api = new ApiClient(httpClient, gson);
+		panel = new RankedPvmPanel();
+		panel.refresh.addActionListener(e -> executor.submit(this::refreshState));
+		panel.newCode.addActionListener(e -> requestLinkCode());
+		navButton = NavigationButton.builder()
+			.tooltip("Ranked PvM")
+			.icon(ImageUtil.loadImageResource(getClass(), "icon.png"))
+			.priority(8)
+			.panel(panel)
+			.build();
+		clientToolbar.addNavigation(navButton);
+		executor.submit(() ->
+		{
+			loadInstall();
+			refreshState();
+			sendPending();
+		});
 		log.debug("Ranked PvM started");
 	}
 
 	@Override
 	protected void shutDown()
 	{
+		clientToolbar.removeNavigation(navButton);
 		finish(false);
 		finishedRegion = -1;
 		lastSpecEnergy = -1;
@@ -282,12 +326,23 @@ public class RankedPvmPlugin extends Plugin
 				"Ranked PvM: %s, %d damage, %d specs used, %d damage taken, %d deaths",
 				r.room, r.damageDealt, r.specs.size(), r.damageTaken, r.deaths), null);
 		}
+		if (completed)
+		{
+			panel.showLastRoom(String.format("%s %s<br>%,d damage, %d specs used<br>%d damage taken, %d deaths",
+				r.room, r.officialDuration == null ? "" : r.officialDuration, r.damageDealt, r.specs.size(), r.damageTaken, r.deaths));
+		}
+
+		String json = gson.toJson(r);
+		String pendingName = r.startedAtMillis + "_" + r.room.replaceAll("[^A-Za-z]", "") + ".json";
+		if (config.uploadRooms())
+		{
+			upload(pendingName, json);
+		}
 		if (!config.saveRooms())
 		{
 			return;
 		}
 
-		String json = gson.toJson(r);
 		String name = new SimpleDateFormat("yyyy-MM-dd_HH-mm-ss").format(new Date(r.startedAtMillis))
 			+ "_" + r.room.replaceAll("[^A-Za-z]", "") + (completed ? "" : "_incomplete") + ".json";
 		// disk writes stay off the client thread
@@ -304,6 +359,246 @@ public class RankedPvmPlugin extends Plugin
 				log.warn("Ranked PvM could not save {}", name, e);
 			}
 		});
+	}
+
+	// ---- uploads and the side panel ----
+
+	@Subscribe
+	public void onConfigChanged(ConfigChanged event)
+	{
+		if (RankedPvmConfig.GROUP.equals(event.getGroup()) && "uploadRooms".equals(event.getKey()))
+		{
+			executor.submit(this::refreshState);
+		}
+	}
+
+	private void loadInstall()
+	{
+		try
+		{
+			Filepath f = getPluginDirectory().join("install.json");
+			if (f.exists())
+			{
+				try (BufferedReader in = f.openBufferedReader())
+				{
+					JsonObject o = gson.fromJson(in, JsonObject.class);
+					secret = o != null && o.has("secret") ? o.get("secret").getAsString() : null;
+				}
+			}
+		}
+		catch (Exception e)
+		{
+			log.warn("Ranked PvM could not read its install file", e);
+		}
+	}
+
+	private void saveInstall(JsonObject install)
+	{
+		JsonObject keep = new JsonObject();
+		keep.add("install_id", install.get("install_id"));
+		keep.add("secret", install.get("secret"));
+		try
+		{
+			Filepath dir = getPluginDirectory();
+			dir.createDirectories();
+			dir.join("install.json").write(gson.toJson(keep));
+		}
+		catch (Exception e)
+		{
+			log.warn("Ranked PvM could not save its install file", e);
+		}
+	}
+
+	/** Runs off the client thread. Brings the panel up to date with the server. */
+	private void refreshState()
+	{
+		if (!config.uploadRooms())
+		{
+			panel.showUploadsOff();
+			return;
+		}
+		if (secret == null)
+		{
+			if (requestingInstall)
+			{
+				return;
+			}
+			requestingInstall = true;
+			panel.showStatus("Connecting to the Ranked PvM server...");
+			api.newInstall(res ->
+			{
+				requestingInstall = false;
+				if (res == null || !res.has("secret"))
+				{
+					panel.showStatus("Can't reach the Ranked PvM server right now. Your rooms are kept on this PC and sent later.");
+					return;
+				}
+				secret = res.get("secret").getAsString();
+				executor.submit(() -> saveInstall(res));
+				panel.showLinkCode(res.get("link_code").getAsString());
+				refreshMe();
+			});
+			return;
+		}
+		refreshMe();
+	}
+
+	private void refreshMe()
+	{
+		String s = secret;
+		if (s == null)
+		{
+			return;
+		}
+		api.me(s, res ->
+		{
+			if (res == null)
+			{
+				panel.showStatus("Can't reach the Ranked PvM server right now. Your rooms are kept on this PC and sent later.");
+				return;
+			}
+			int rooms = res.has("rooms") ? res.get("rooms").getAsInt() : 0;
+			panel.showStatus("Uploads on. " + rooms + " room" + (rooms == 1 ? "" : "s") + " sent from this PC.");
+			if (res.has("linked") && res.get("linked").getAsBoolean())
+			{
+				panel.showLinked();
+				JsonElement rk = res.get("rank");
+				if (rk != null && rk.isJsonObject())
+				{
+					JsonObject o = rk.getAsJsonObject();
+					panel.showRank(str(o, "tier"), num(o, "sr"), num(o, "sr_change"), str(o, "status"), str(o, "best"), str(o, "work_on"), num(o, "raids"));
+				}
+				else
+				{
+					panel.showRank(null, null, null, null, null, null, null);
+				}
+			}
+			else
+			{
+				requestLinkCode();
+			}
+		});
+	}
+
+	private void requestLinkCode()
+	{
+		String s = secret;
+		if (s == null)
+		{
+			return;
+		}
+		api.newLinkCode(s, res ->
+		{
+			if (res != null && res.has("link_code"))
+			{
+				panel.showLinkCode(res.get("link_code").getAsString());
+			}
+		});
+	}
+
+	private static String str(JsonObject o, String k)
+	{
+		return o.has(k) && !o.get(k).isJsonNull() ? o.get(k).getAsString() : null;
+	}
+
+	private static Integer num(JsonObject o, String k)
+	{
+		return o.has(k) && !o.get(k).isJsonNull() ? o.get(k).getAsInt() : null;
+	}
+
+	/** Upload one room; if it can't be sent now, keep it in plugin-data/pending and try again later (up to 7 days). */
+	private void upload(String name, String json)
+	{
+		String s = secret;
+		if (s == null)
+		{
+			executor.submit(() -> savePending(name, json));
+			return;
+		}
+		api.uploadRoom(s, json, res ->
+		{
+			if (res == null)
+			{
+				executor.submit(() -> savePending(name, json));
+			}
+			else
+			{
+				executor.submit(this::sendPending);
+				refreshMe();
+			}
+		});
+	}
+
+	private void savePending(String name, String json)
+	{
+		try
+		{
+			Filepath dir = getPluginDirectory().join("pending");
+			dir.createDirectories();
+			dir.join(name).write(json);
+		}
+		catch (Exception e)
+		{
+			log.warn("Ranked PvM could not keep {} for later", name, e);
+		}
+	}
+
+	/** Runs off the client thread. Resends rooms that failed earlier; drops ones older than 7 days. */
+	private void sendPending()
+	{
+		String s = secret;
+		if (s == null || !config.uploadRooms())
+		{
+			return;
+		}
+		try
+		{
+			Filepath dir = getPluginDirectory().join("pending");
+			if (!dir.exists())
+			{
+				return;
+			}
+			List<Filepath> files;
+			try (Stream<Filepath> st = dir.walk(1))
+			{
+				files = st.filter(Filepath::isFile).collect(Collectors.toList());
+			}
+			for (Filepath f : files)
+			{
+				FileTime t = f.getLastModifiedTime();
+				if (System.currentTimeMillis() - t.toMillis() > PENDING_MAX_AGE_MS)
+				{
+					f.deleteIfExists();
+					continue;
+				}
+				String json;
+				try (BufferedReader in = f.openBufferedReader())
+				{
+					json = in.lines().collect(Collectors.joining("\n"));
+				}
+				api.uploadRoom(s, json, res ->
+				{
+					if (res != null)
+					{
+						executor.submit(() ->
+						{
+							try
+							{
+								f.deleteIfExists();
+							}
+							catch (Exception e)
+							{
+								log.debug("Ranked PvM could not remove a sent room", e);
+							}
+						});
+					}
+				});
+			}
+		}
+		catch (Exception e)
+		{
+			log.warn("Ranked PvM could not resend kept rooms", e);
+		}
 	}
 
 	/**
