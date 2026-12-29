@@ -30,6 +30,13 @@ class RankedPvmPanel extends PluginPanel
 	private final JLabel party = label("", FontManager.getRunescapeSmallFont(), Color.WHITE);
 	final JButton newCode = new JButton("New link code");
 	final JButton openCard = new JButton("Open my report card");
+	final JButton howRanks = new JButton("How ranks work");
+	private final JPanel ladderBox = new JPanel();
+	private static final String[] TIERS = {"Initiate", "Scribe", "Keeper", "Warden", "Curator", "Eye of the Archive"};
+	private java.util.List<Object[]> ladder = java.util.Arrays.asList(
+		new Object[]{"Initiate", 0}, new Object[]{"Scribe", 1267}, new Object[]{"Keeper", 1417},
+		new Object[]{"Warden", 1567}, new Object[]{"Curator", 1717}, new Object[]{"Eye of the Archive", 1830});
+	private String currentTier;
 	final JButton refresh = new JButton("Refresh");
 
 	RankedPvmPanel()
@@ -54,6 +61,15 @@ class RankedPvmPanel extends PluginPanel
 		openCard.setVisible(false);
 		body.add(openCard);
 		body.add(Box.createVerticalStrut(12));
+		body.add(section("Ranks"));
+		ladderBox.setLayout(new BoxLayout(ladderBox, BoxLayout.Y_AXIS));
+		ladderBox.setBackground(ColorScheme.DARK_GRAY_COLOR);
+		ladderBox.setAlignmentX(LEFT_ALIGNMENT);
+		body.add(ladderBox);
+		body.add(Box.createVerticalStrut(6));
+		howRanks.setAlignmentX(LEFT_ALIGNMENT);
+		body.add(howRanks);
+		body.add(Box.createVerticalStrut(12));
 		body.add(section("Party"));
 		body.add(party);
 		body.add(Box.createVerticalStrut(12));
@@ -69,6 +85,7 @@ class RankedPvmPanel extends PluginPanel
 		refresh.setAlignmentX(LEFT_ALIGNMENT);
 		body.add(refresh);
 		add(body, BorderLayout.NORTH);
+		drawLadder();
 		showUploadsOff();
 	}
 
@@ -176,6 +193,43 @@ class RankedPvmPanel extends PluginPanel
 			}
 			rankDetail.setText(wrap(sb.toString()));
 		});
+	}
+
+	/** The six tiers with the SR each needs; yours is gold. */
+	void showLadder(java.util.List<Object[]> fromServer, String tier)
+	{
+		later(() ->
+		{
+			if (fromServer != null && fromServer.size() == TIERS.length)
+			{
+				ladder = fromServer;
+			}
+			currentTier = tier;
+			drawLadder();
+		});
+	}
+
+	private void drawLadder()
+	{
+		ladderBox.removeAll();
+		for (int i = ladder.size() - 1; i >= 0; i--)
+		{
+			Object[] row = ladder.get(i);
+			String name = (String) row[0];
+			int cut = ((Number) row[1]).intValue();
+			boolean mine = name.equals(currentTier);
+			JLabel l = label((mine ? "<html><b>" : "<html>") + name + "  <font color='#9aa1ad'>" + (cut == 0 ? "start" : cut + " SR") + "</font>"
+				+ (mine ? "  &lt; you</b>" : "") + "</html>", FontManager.getRunescapeSmallFont(), mine ? new Color(232, 180, 60) : Color.WHITE);
+			int t = java.util.Arrays.asList(TIERS).indexOf(name);
+			if (t >= 0)
+			{
+				l.setIcon(new ImageIcon(ImageUtil.resizeImage(ImageUtil.loadImageResource(RankedPvmPlugin.class, "tiers/" + t + ".png"), 16, 16)));
+				l.setIconTextGap(6);
+			}
+			ladderBox.add(l);
+		}
+		ladderBox.revalidate();
+		ladderBox.repaint();
 	}
 
 	void showCardLink(boolean available)

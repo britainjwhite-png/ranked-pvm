@@ -15,6 +15,8 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import java.text.SimpleDateFormat;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -114,6 +116,39 @@ public class RankedPvmPlugin extends Plugin
 	@Inject
 	private RankedPvmOverlay overlay;
 
+	@Inject
+	private RankedPvmChangeOverlay changeOverlay;
+
+	@Inject
+	private ConfigManager configManager;
+
+	private ScheduledFuture<?> refreshTask;
+	private static final String RANKS_PAGE = "https://rankedpvm.com/ranks/";
+
+	/** where the last SR change came from, shown by RankedPvmChangeOverlay */
+	static class Breakdown
+	{
+		final int change;
+		final List<String[]> parts;
+
+		Breakdown(int change, List<String[]> parts)
+		{
+			this.change = change;
+			this.parts = parts;
+		}
+	}
+
+	@Getter
+	private volatile Breakdown breakdown;
+
+	void clearBreakdown(Breakdown b)
+	{
+		if (breakdown == b)
+		{
+			breakdown = null;
+		}
+	}
+
 	/** what the overlay shows; set from the server's answer */
 	@Getter
 	private volatile String overlayTier;
@@ -158,8 +193,18 @@ public class RankedPvmPlugin extends Plugin
 				LinkBrowser.browse(url);
 			}
 		});
+		panel.howRanks.addActionListener(e -> LinkBrowser.browse(RANKS_PAGE));
 		wsClient.registerMessage(RankShareMessage.class);
 		overlayManager.add(overlay);
+		overlayManager.add(changeOverlay);
+		// ranks update hourly on the server: look every 10 minutes so the panel and overlay catch up without a click
+		refreshTask = executor.scheduleAtFixedRate(() ->
+		{
+			if (config.uploadRooms())
+			{
+				refreshMe();
+			}
+		}, 10, 10, TimeUnit.MINUTES);
 		navButton = NavigationButton.builder()
 			.tooltip("Ranked PvM")
 			.icon(ImageUtil.loadImageResource(getClass(), "icon.png"))
@@ -182,6 +227,12 @@ public class RankedPvmPlugin extends Plugin
 	{
 		clientToolbar.removeNavigation(navButton);
 		overlayManager.remove(overlay);
+		overlayManager.remove(changeOverlay);
+		if (refreshTask != null)
+		{
+			refreshTask.cancel(false);
+			refreshTask = null;
+		}
 		wsClient.unregisterMessage(RankShareMessage.class);
 		partyRanks.clear();
 		finish(false);
@@ -647,6 +698,8 @@ public class RankedPvmPlugin extends Plugin
 					overlayTier = sr == null ? null : str(o, "tier");
 					overlaySr = sr == null ? null : sr + " SR" + (change == null || change == 0 ? "" : (change > 0 ? " (+" + change + ")" : " (" + change + ")"));
 					overlayNext = toNext == null ? null : toNext + " to " + str(o, "next_tier");
+					noteRaid(str(o, "raid"), change, o.get("why"));
+					panel.showLadder(ladderFrom(res.get("ladder")), sr == null ? null : str(o, "tier"));
 					cardUrl = str(o, "card_url");
 					panel.showCardLink(cardUrl != null);
 					JsonElement b = res.get("badge");
@@ -663,6 +716,71 @@ public class RankedPvmPlugin extends Plugin
 				requestLinkCode();
 			}
 		});
+	}
+
+	/** A new raid in the rank since last time: build the SR breakdown for the overlay (not on the very first look). */
+	private void noteRaid(String raid, Integer change, JsonElement why)
+	{
+		if (raid == null)
+		{
+			return;
+		}
+		String seen = configManager.getConfiguration(RankedPvmConfig.GROUP, "lastRaidSeen");
+		if (raid.equals(seen))
+		{
+			return;
+		}
+		configManager.setConfiguration(RankedPvmConfig.GROUP, "lastRaidSeen", raid);
+		if (seen == null || change == null || change == 0 || why == null || !why.isJsonObject())
+		{
+			return;
+		}
+		List<Object[]> rows = new ArrayList<>();
+		for (Map.Entry<String, JsonElement> e : why.getAsJsonObject().entrySet())
+		{
+			int v = (int) Math.round(e.getValue().getAsDouble());
+			if (v != 0)
+			{
+				rows.add(new Object[]{label(e.getKey()), v});
+			}
+		}
+		rows.sort((a, b) -> Integer.compare(Math.abs((Integer) b[1]), Math.abs((Integer) a[1])));
+		List<String[]> parts = new ArrayList<>();
+		for (Object[] r : rows)
+		{
+			int v = (Integer) r[1];
+			parts.add(new String[]{(String) r[0], (v > 0 ? "+" : "") + v});
+		}
+		breakdown = new Breakdown(change, parts);
+	}
+
+	private static String label(String skill)
+	{
+		switch (skill)
+		{
+			case "spec use":
+				return "Specs";
+			case "switch speed":
+				return "Switches";
+			case "rank settling":
+				return "More raids counted";
+			default:
+				return skill.isEmpty() ? skill : Character.toUpperCase(skill.charAt(0)) + skill.substring(1);
+		}
+	}
+
+	private static List<Object[]> ladderFrom(JsonElement el)
+	{
+		if (el == null || !el.isJsonArray())
+		{
+			return null;
+		}
+		List<Object[]> out = new ArrayList<>();
+		for (JsonElement row : el.getAsJsonArray())
+		{
+			out.add(new Object[]{row.getAsJsonArray().get(0).getAsString(), row.getAsJsonArray().get(1).getAsInt()});
+		}
+		return out;
 	}
 
 	private void requestLinkCode()
