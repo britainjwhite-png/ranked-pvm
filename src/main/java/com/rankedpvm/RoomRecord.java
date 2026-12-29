@@ -21,6 +21,8 @@ class RoomRecord
 	boolean completed;
 	String officialDuration;
 	String officialTotal;
+	/** lastTick minus the official Duration; totals and hit lists start here */
+	Integer officialStartTick;
 
 	int damageDealt;
 	int hitsDealt;
@@ -29,7 +31,7 @@ class RoomRecord
 
 	/** [tick, npcId, amount] for each of your own hitsplats on an NPC */
 	List<int[]> hits = new ArrayList<>();
-	/** [tick, amount, hitsplatType] for each hitsplat on you; damageTaken counts only your damage/block splats */
+	/** [tick, amount, hitsplatType] for each hitsplat on you; damageTaken counts everything but heals */
 	List<int[]> hitsTaken = new ArrayList<>();
 	/** [tick, animationId] whenever your animation changes */
 	List<int[]> animations = new ArrayList<>();

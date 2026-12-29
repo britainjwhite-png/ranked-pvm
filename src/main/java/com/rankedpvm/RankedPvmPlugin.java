@@ -13,6 +13,7 @@ import net.runelite.api.Actor;
 import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
+import net.runelite.api.HitsplatID;
 import net.runelite.api.Item;
 import net.runelite.api.ItemContainer;
 import net.runelite.api.NPC;
@@ -157,12 +158,13 @@ public class RankedPvmPlugin extends Plugin
 		int t = client.getTickCount();
 		if (target == client.getLocalPlayer())
 		{
-			// only damage/block splats: heal splats and other effects on you don't count as damage taken
-			if (event.getHitsplat().isMine())
+			int type = event.getHitsplat().getHitsplatType();
+			// everything that costs HP counts (damage, block, poison, bleed, burn...), heals don't
+			if (type != HitsplatID.HEAL)
 			{
 				current.damageTaken += amount;
 			}
-			current.hitsTaken.add(new int[]{t, amount, event.getHitsplat().getHitsplatType()});
+			current.hitsTaken.add(new int[]{t, amount, type});
 		}
 		else if (target instanceof NPC && event.getHitsplat().isMine())
 		{
@@ -264,10 +266,14 @@ public class RankedPvmPlugin extends Plugin
 		}
 		r.completed = completed;
 		log.debug("Room ended: {} completed={}", r.room, completed);
-		if (!completed && r.hitsDealt == 0 && r.hitsTaken.isEmpty())
+		if (!completed && r.hitsDealt == 0)
 		{
 			// walked through a room's area without fighting (the Guardian room is also the way between rooms)
 			return;
+		}
+		if (completed)
+		{
+			trimToOfficialTime(r);
 		}
 
 		if (completed && config.chatSummary())
@@ -298,6 +304,61 @@ public class RankedPvmPlugin extends Plugin
 				log.warn("Ranked PvM could not save {}", name, e);
 			}
 		});
+	}
+
+	/**
+	 * The room's official time starts before the end by the "Duration" in the Challenge complete line. Hits before that
+	 * (walking in, the previous room's leftovers) are dropped, so totals match Combat Logger / runelogs exactly.
+	 */
+	private static void trimToOfficialTime(RoomRecord r)
+	{
+		Integer ticks = durationTicks(r.officialDuration);
+		if (ticks == null)
+		{
+			return;
+		}
+		int start = r.lastTick - ticks;
+		r.officialStartTick = start;
+		r.hits.removeIf(h -> h[0] < start);
+		r.hitsTaken.removeIf(h -> h[0] < start);
+		r.damageDealt = 0;
+		r.hitsDealt = 0;
+		for (int[] h : r.hits)
+		{
+			r.damageDealt += h[2];
+			r.hitsDealt++;
+		}
+		r.damageTaken = 0;
+		for (int[] h : r.hitsTaken)
+		{
+			if (h[2] != HitsplatID.HEAL)
+			{
+				r.damageTaken += h[1];
+			}
+		}
+		r.specs.removeIf(sp -> sp[0] < start);
+	}
+
+	/** "2:07" or "7:21.60" to game ticks (0.6 s each) */
+	private static Integer durationTicks(String d)
+	{
+		if (d == null)
+		{
+			return null;
+		}
+		String[] p = d.split(":");
+		if (p.length != 2)
+		{
+			return null;
+		}
+		try
+		{
+			return (int) Math.round((Integer.parseInt(p[0]) * 60 + Double.parseDouble(p[1])) / 0.6);
+		}
+		catch (NumberFormatException e)
+		{
+			return null;
+		}
 	}
 
 	@Provides
