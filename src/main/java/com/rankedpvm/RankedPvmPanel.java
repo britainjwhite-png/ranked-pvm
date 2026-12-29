@@ -25,7 +25,9 @@ class RankedPvmPanel extends PluginPanel
 	private final JLabel rankDetail = label("", FontManager.getRunescapeSmallFont(), Color.WHITE);
 	private final JLabel link = label("", FontManager.getRunescapeSmallFont(), Color.WHITE);
 	private final JLabel lastRoom = label("No room recorded yet this session.", FontManager.getRunescapeSmallFont(), Color.LIGHT_GRAY);
+	private final JLabel party = label("", FontManager.getRunescapeSmallFont(), Color.WHITE);
 	final JButton newCode = new JButton("New link code");
+	final JButton openCard = new JButton("Open my report card");
 	final JButton refresh = new JButton("Refresh");
 
 	RankedPvmPanel()
@@ -45,6 +47,13 @@ class RankedPvmPanel extends PluginPanel
 		body.add(section("Your TFA rank"));
 		body.add(rank);
 		body.add(rankDetail);
+		body.add(Box.createVerticalStrut(6));
+		openCard.setAlignmentX(LEFT_ALIGNMENT);
+		openCard.setVisible(false);
+		body.add(openCard);
+		body.add(Box.createVerticalStrut(12));
+		body.add(section("Party"));
+		body.add(party);
 		body.add(Box.createVerticalStrut(12));
 		body.add(section("Last room"));
 		body.add(lastRoom);
@@ -160,6 +169,31 @@ class RankedPvmPanel extends PluginPanel
 				sb.append("Ranked raids: ").append(raids);
 			}
 			rankDetail.setText(wrap(sb.toString()));
+		});
+	}
+
+	void showCardLink(boolean available)
+	{
+		later(() -> openCard.setVisible(available));
+	}
+
+	/** lines like "Sir Loin TM: Curator 1720" for party members who shared a verified rank */
+	void showParty(java.util.List<String> lines, boolean inParty)
+	{
+		later(() ->
+		{
+			if (!inParty)
+			{
+				party.setText(wrap("Not in a RuneLite party."));
+			}
+			else if (lines.isEmpty())
+			{
+				party.setText(wrap("No one in your party is sharing a rank yet."));
+			}
+			else
+			{
+				party.setText(wrap(String.join("<br>", lines)));
+			}
 		});
 	}
 

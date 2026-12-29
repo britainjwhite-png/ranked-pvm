@@ -32,6 +32,39 @@ public interface RankedPvmConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "shareRank",
+		name = "Share my rank with my party",
+		description = "Send your own tier and SR to players in your RuneLite party who also use Ranked PvM. Nothing about anyone else is sent.",
+		position = 1
+	)
+	default boolean shareRank()
+	{
+		return false;
+	}
+
+	@ConfigItem(
+		keyName = "showOverlay",
+		name = "Show rank overlay",
+		description = "A small on-screen box with your tier and SR (needs uploads on and your Discord linked).",
+		position = 2
+	)
+	default boolean showOverlay()
+	{
+		return false;
+	}
+
+	@ConfigItem(
+		keyName = "overlayInRaids",
+		name = "Show overlay in the raid",
+		description = "Keep the rank overlay on screen inside The Fractured Archive too.",
+		position = 3
+	)
+	default boolean overlayInRaids()
+	{
+		return false;
+	}
+
+	@ConfigItem(
 		keyName = "chatSummary",
 		name = "Room summary in chat",
 		description = "After each room, show your damage, specs used, damage taken and deaths in the chatbox."

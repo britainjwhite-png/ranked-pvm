@@ -6,6 +6,15 @@ import com.google.gson.JsonObject;
 import com.google.inject.Provides;
 import java.io.BufferedReader;
 import java.nio.file.attribute.FileTime;
+import java.nio.charset.StandardCharsets;
+import java.security.KeyFactory;
+import java.security.PublicKey;
+import java.security.Signature;
+import java.security.spec.X509EncodedKeySpec;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.text.SimpleDateFormat;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -15,6 +24,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.inject.Inject;
+import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Actor;
 import net.runelite.api.ChatMessageType;
@@ -40,6 +50,14 @@ import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.events.ConfigChanged;
+import net.runelite.client.events.PartyChanged;
+import net.runelite.client.party.PartyMember;
+import net.runelite.client.party.PartyService;
+import net.runelite.client.party.WSClient;
+import net.runelite.client.party.events.UserJoin;
+import net.runelite.client.party.events.UserPart;
+import net.runelite.client.ui.overlay.OverlayManager;
+import net.runelite.client.util.LinkBrowser;
 import net.runelite.client.ui.ClientToolbar;
 import net.runelite.client.ui.NavigationButton;
 import net.runelite.client.util.ImageUtil;
@@ -84,6 +102,34 @@ public class RankedPvmPlugin extends Plugin
 	@Inject
 	private ClientToolbar clientToolbar;
 
+	@Inject
+	private PartyService partyService;
+
+	@Inject
+	private WSClient wsClient;
+
+	@Inject
+	private OverlayManager overlayManager;
+
+	@Inject
+	private RankedPvmOverlay overlay;
+
+	/** what the overlay shows; set from the server's answer */
+	@Getter
+	private volatile String overlayTier;
+	@Getter
+	private volatile String overlaySr;
+	@Getter
+	private volatile String overlayNext;
+	private volatile int lastRegion = -1;
+	private volatile String cardUrl;
+	/** this player's own signed rank, shared with the party only if they turned that on */
+	private volatile JsonObject myBadge;
+	private volatile PublicKey badgeKey;
+	/** party member id -> "Name: Tier SR", only for ranks that passed the signature check */
+	private final Map<Long, String> partyRanks = new ConcurrentHashMap<>();
+	private static final long BADGE_MAX_AGE_S = 48 * 3600;
+
 	private ApiClient api;
 	private RankedPvmPanel panel;
 	private NavigationButton navButton;
@@ -104,6 +150,16 @@ public class RankedPvmPlugin extends Plugin
 		panel = new RankedPvmPanel();
 		panel.refresh.addActionListener(e -> executor.submit(this::refreshState));
 		panel.newCode.addActionListener(e -> requestLinkCode());
+		panel.openCard.addActionListener(e ->
+		{
+			String url = cardUrl;
+			if (url != null)
+			{
+				LinkBrowser.browse(url);
+			}
+		});
+		wsClient.registerMessage(RankShareMessage.class);
+		overlayManager.add(overlay);
 		navButton = NavigationButton.builder()
 			.tooltip("Ranked PvM")
 			.icon(ImageUtil.loadImageResource(getClass(), "icon.png"))
@@ -111,6 +167,7 @@ public class RankedPvmPlugin extends Plugin
 			.panel(panel)
 			.build();
 		clientToolbar.addNavigation(navButton);
+		updatePartyPanel();
 		executor.submit(() ->
 		{
 			loadInstall();
@@ -124,6 +181,9 @@ public class RankedPvmPlugin extends Plugin
 	protected void shutDown()
 	{
 		clientToolbar.removeNavigation(navButton);
+		overlayManager.remove(overlay);
+		wsClient.unregisterMessage(RankShareMessage.class);
+		partyRanks.clear();
 		finish(false);
 		finishedRegion = -1;
 		lastSpecEnergy = -1;
@@ -145,6 +205,7 @@ public class RankedPvmPlugin extends Plugin
 		WorldPoint world = WorldPoint.fromLocalInstance(client, local);
 		int region = world == null ? -1 : world.getRegionID();
 		String room = TfaRooms.BY_REGION.get(region);
+		lastRegion = region;
 		int t = client.getTickCount();
 
 		if (current != null && current.region != region)
@@ -370,6 +431,118 @@ public class RankedPvmPlugin extends Plugin
 		{
 			executor.submit(this::refreshState);
 		}
+		if (RankedPvmConfig.GROUP.equals(event.getGroup()) && "shareRank".equals(event.getKey()))
+		{
+			shareMyRank();
+		}
+	}
+
+	/** True inside The Fractured Archive (its rooms and the way between them), for "Show overlay in the raid". */
+	boolean isInRaid()
+	{
+		int r = lastRegion;
+		return TfaRooms.BY_REGION.containsKey(r) || r == 16470 || r == 16474;
+	}
+
+	// ---- party ranks: each player shares only their own signed rank, and only if they turned it on ----
+
+	private void shareMyRank()
+	{
+		JsonObject b = myBadge;
+		if (!config.shareRank() || b == null || !partyService.isInParty())
+		{
+			return;
+		}
+		partyService.send(new RankShareMessage(b.get("payload").getAsString(), b.get("sig").getAsString()));
+	}
+
+	@Subscribe
+	public void onUserJoin(UserJoin event)
+	{
+		// a new member hasn't seen our rank yet
+		shareMyRank();
+		updatePartyPanel();
+	}
+
+	@Subscribe
+	public void onUserPart(UserPart event)
+	{
+		partyRanks.remove(event.getMemberId());
+		updatePartyPanel();
+	}
+
+	@Subscribe
+	public void onPartyChanged(PartyChanged event)
+	{
+		partyRanks.clear();
+		updatePartyPanel();
+	}
+
+	@Subscribe
+	public void onRankShareMessage(RankShareMessage m)
+	{
+		PartyMember local = partyService.getLocalMember();
+		if (local != null && local.getMemberId() == m.getMemberId())
+		{
+			return;
+		}
+		PublicKey key = badgeKey;
+		if (key == null)
+		{
+			api.publicKey(res ->
+			{
+				if (res == null || !res.has("key"))
+				{
+					return;
+				}
+				try
+				{
+					badgeKey = KeyFactory.getInstance("EC").generatePublic(new X509EncodedKeySpec(Base64.getDecoder().decode(res.get("key").getAsString())));
+					checkShared(m);
+				}
+				catch (Exception e)
+				{
+					log.debug("Ranked PvM could not read the server key", e);
+				}
+			});
+			return;
+		}
+		checkShared(m);
+	}
+
+	/** Shows a teammate's rank only if the server's signature matches, it is recent, and it is for that member's name. */
+	private void checkShared(RankShareMessage m)
+	{
+		try
+		{
+			byte[] payload = Base64.getDecoder().decode(m.getPayload());
+			Signature v = Signature.getInstance("SHA256withECDSA");
+			v.initVerify(badgeKey);
+			v.update(payload);
+			if (!v.verify(Base64.getDecoder().decode(m.getSig())))
+			{
+				return;
+			}
+			JsonObject o = gson.fromJson(new String(payload, StandardCharsets.UTF_8), JsonObject.class);
+			long age = System.currentTimeMillis() / 1000 - o.get("iat").getAsLong();
+			PartyMember who = partyService.getMemberById(m.getMemberId());
+			if (age > BADGE_MAX_AGE_S || who == null
+				|| !Text.standardize(who.getDisplayName()).equals(Text.standardize(o.get("rsn").getAsString())))
+			{
+				return;
+			}
+			partyRanks.put(m.getMemberId(), who.getDisplayName() + ": " + str(o, "tier") + " " + o.get("sr").getAsInt());
+			updatePartyPanel();
+		}
+		catch (Exception e)
+		{
+			log.debug("Ranked PvM ignored a party rank it could not check", e);
+		}
+	}
+
+	private void updatePartyPanel()
+	{
+		panel.showParty(new ArrayList<>(partyRanks.values()), partyService.isInParty());
 	}
 
 	private void loadInstall()
@@ -468,6 +641,17 @@ public class RankedPvmPlugin extends Plugin
 					JsonObject o = rk.getAsJsonObject();
 					panel.showRank(str(o, "tier"), num(o, "sr"), num(o, "sr_change"), str(o, "status"), str(o, "best"), str(o, "work_on"), num(o, "raids"),
 						str(o, "next_tier"), num(o, "sr_to_next"));
+					Integer sr = num(o, "sr");
+					Integer change = num(o, "sr_change");
+					Integer toNext = num(o, "sr_to_next");
+					overlayTier = sr == null ? null : str(o, "tier");
+					overlaySr = sr == null ? null : sr + (change == null || change == 0 ? "" : (change > 0 ? " (+" + change + ")" : " (" + change + ")"));
+					overlayNext = toNext == null ? null : toNext + " to " + str(o, "next_tier");
+					cardUrl = str(o, "card_url");
+					panel.showCardLink(cardUrl != null);
+					JsonElement b = res.get("badge");
+					myBadge = b != null && b.isJsonObject() ? b.getAsJsonObject() : null;
+					shareMyRank();
 				}
 				else
 				{
