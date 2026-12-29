@@ -683,37 +683,44 @@ public class RankedPvmPlugin extends Plugin
 			}
 			int rooms = res.has("rooms") ? res.get("rooms").getAsInt() : 0;
 			panel.showStatus("Uploads on. " + rooms + " room" + (rooms == 1 ? "" : "s") + " sent from this PC.");
-			if (res.has("linked") && res.get("linked").getAsBoolean())
+			// linking is for Taxpayers (report cards); anyone gets their rank, linked or not
+			boolean linked = res.has("linked") && res.get("linked").getAsBoolean();
+			if (linked)
 			{
 				panel.showLinked();
-				JsonElement rk = res.get("rank");
-				if (rk != null && rk.isJsonObject())
-				{
-					JsonObject o = rk.getAsJsonObject();
-					panel.showRank(str(o, "tier"), num(o, "sr"), num(o, "sr_change"), str(o, "status"), str(o, "best"), str(o, "work_on"), num(o, "raids"),
-						str(o, "next_tier"), num(o, "sr_to_next"));
-					Integer sr = num(o, "sr");
-					Integer change = num(o, "sr_change");
-					Integer toNext = num(o, "sr_to_next");
-					overlayTier = sr == null ? null : str(o, "tier");
-					overlaySr = sr == null ? null : sr + " SR" + (change == null || change == 0 ? "" : (change > 0 ? " (+" + change + ")" : " (" + change + ")"));
-					overlayNext = toNext == null ? null : toNext + " to " + str(o, "next_tier");
-					noteRaid(str(o, "raid"), change, o.get("why"));
-					panel.showLadder(ladderFrom(res.get("ladder")), sr == null ? null : str(o, "tier"));
-					cardUrl = str(o, "card_url");
-					panel.showCardLink(cardUrl != null);
-					JsonElement b = res.get("badge");
-					myBadge = b != null && b.isJsonObject() ? b.getAsJsonObject() : null;
-					shareMyRank();
-				}
-				else
-				{
-					panel.showRank(null, null, null, null, null, null, null, null, null);
-				}
 			}
 			else
 			{
 				requestLinkCode();
+			}
+			JsonElement lr = res.get("last_raid_ranked");
+			if (lr != null && !lr.isJsonNull() && !lr.getAsBoolean())
+			{
+				panel.showStatus("Your last raid wasn't ranked yet: ranks need Combat Logger (you or a teammate). " + rooms + " room" + (rooms == 1 ? "" : "s") + " sent from this PC.");
+			}
+			JsonElement rk = res.get("rank");
+			if (rk != null && rk.isJsonObject())
+			{
+				JsonObject o = rk.getAsJsonObject();
+				panel.showRank(str(o, "tier"), num(o, "sr"), num(o, "sr_change"), str(o, "status"), str(o, "best"), str(o, "work_on"), num(o, "raids"),
+					str(o, "next_tier"), num(o, "sr_to_next"));
+				Integer sr = num(o, "sr");
+				Integer change = num(o, "sr_change");
+				Integer toNext = num(o, "sr_to_next");
+				overlayTier = sr == null ? null : str(o, "tier");
+				overlaySr = sr == null ? null : sr + " SR" + (change == null || change == 0 ? "" : (change > 0 ? " (+" + change + ")" : " (" + change + ")"));
+				overlayNext = toNext == null ? null : toNext + " to " + str(o, "next_tier");
+				noteRaid(str(o, "raid"), change, o.get("why"));
+				panel.showLadder(ladderFrom(res.get("ladder")), sr == null ? null : str(o, "tier"));
+				cardUrl = str(o, "card_url");
+				panel.showCardLink(cardUrl != null);
+				JsonElement b = res.get("badge");
+				myBadge = b != null && b.isJsonObject() ? b.getAsJsonObject() : null;
+				shareMyRank();
+			}
+			else
+			{
+				panel.showRank(null, null, null, null, null, null, null, null, null);
 			}
 		});
 	}

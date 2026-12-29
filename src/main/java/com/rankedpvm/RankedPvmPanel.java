@@ -131,7 +131,7 @@ class RankedPvmPanel extends PluginPanel
 	{
 		later(() ->
 		{
-			link.setText(wrap("Type <b>/link " + code + "</b> in the Taxpayers Discord to link this PC to your account. The code lasts 15 minutes."));
+			link.setText(wrap("Taxpayers members: type <b>/link " + code + "</b> in the clan Discord to get your report cards here. The code lasts 15 minutes."));
 			newCode.setVisible(true);
 		});
 	}
@@ -154,7 +154,7 @@ class RankedPvmPanel extends PluginPanel
 			{
 				rank.setText("Not ranked yet");
 				rank.setIcon(null);
-				rankDetail.setText(wrap("Ranks are for signed-up Taxpayers players for now (react on the sign-up post in #tfa-start-here). They update hourly."));
+				rankDetail.setText(wrap("Your rank appears after your first raids that are on runelogs (Combat Logger: you or a teammate). Ranks update hourly."));
 				return;
 			}
 			String delta = change == null || change == 0 ? "" : (change > 0 ? " (+" + change + ")" : " (" + change + ")");
