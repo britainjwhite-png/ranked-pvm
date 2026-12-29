@@ -38,7 +38,7 @@ tasks.register('run', JavaExec) {
 	classpath = sourceSets.test.runtimeClasspath
 	mainClass = pluginMainClass
 
-	// assertions on, except in the GPU plugin: its debug check (ModelUploader) kills the render thread in TFA and freezes the screen
+	// assertions on, except in the GPU plugin: its debug check (ModelUploader) can kill the render thread and freeze the screen on a black frame
 	jvmArgs "-ea", "-da:net.runelite.client.plugins.gpu..."
 	args "--developer-mode", "--debug"
 }
