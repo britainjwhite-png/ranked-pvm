@@ -645,7 +645,7 @@ public class RankedPvmPlugin extends Plugin
 					Integer change = num(o, "sr_change");
 					Integer toNext = num(o, "sr_to_next");
 					overlayTier = sr == null ? null : str(o, "tier");
-					overlaySr = sr == null ? null : sr + (change == null || change == 0 ? "" : (change > 0 ? " (+" + change + ")" : " (" + change + ")"));
+					overlaySr = sr == null ? null : sr + " SR" + (change == null || change == 0 ? "" : (change > 0 ? " (+" + change + ")" : " (" + change + ")"));
 					overlayNext = toNext == null ? null : toNext + " to " + str(o, "next_tier");
 					cardUrl = str(o, "card_url");
 					panel.showCardLink(cardUrl != null);

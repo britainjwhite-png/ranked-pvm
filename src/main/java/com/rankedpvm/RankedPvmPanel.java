@@ -8,11 +8,13 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JLabel;
+import javax.swing.ImageIcon;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.PluginPanel;
+import net.runelite.client.util.ImageUtil;
 
 /**
  * Side panel: your rank, your last room, and the code for /link. Shown only between fights; it never gives
@@ -134,11 +136,15 @@ class RankedPvmPanel extends PluginPanel
 			if (sr == null)
 			{
 				rank.setText("Not ranked yet");
+				rank.setIcon(null);
 				rankDetail.setText(wrap("Ranks update hourly from the clan's raids."));
 				return;
 			}
 			String delta = change == null || change == 0 ? "" : (change > 0 ? " (+" + change + ")" : " (" + change + ")");
 			rank.setText((tier == null ? "" : tier + " · ") + sr + " SR" + delta);
+			int t = java.util.Arrays.asList("Initiate", "Scribe", "Keeper", "Warden", "Curator", "Eye of the Archive").indexOf(tier);
+			rank.setIcon(t < 0 ? null : new ImageIcon(ImageUtil.loadImageResource(RankedPvmPlugin.class, "tiers/" + t + ".png")));
+			rank.setIconTextGap(6);
 			StringBuilder sb = new StringBuilder();
 			if (change != null && change != 0)
 			{
