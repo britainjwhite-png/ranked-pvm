@@ -51,7 +51,7 @@ import net.runelite.client.util.Text;
 public class RankedPvmPlugin extends Plugin
 {
 	private static final Pattern COMPLETE = Pattern.compile(
-		"Challenge complete: (.+?)\\. Duration: ([\\d:.]+)(?:.*?Total: ([\\d:.]+))?");
+		"Challenge complete: (.+?)\\. Duration: (\\d+:\\d+(?:\\.\\d+)?)(?:.*?Total: (\\d+:\\d+(?:\\.\\d+)?))?");
 
 	@Inject
 	private Client client;
@@ -157,8 +157,12 @@ public class RankedPvmPlugin extends Plugin
 		int t = client.getTickCount();
 		if (target == client.getLocalPlayer())
 		{
-			current.damageTaken += amount;
-			current.hitsTaken.add(new int[]{t, amount});
+			// only damage/block splats: heal splats and other effects on you don't count as damage taken
+			if (event.getHitsplat().isMine())
+			{
+				current.damageTaken += amount;
+			}
+			current.hitsTaken.add(new int[]{t, amount, event.getHitsplat().getHitsplatType()});
 		}
 		else if (target instanceof NPC && event.getHitsplat().isMine())
 		{
@@ -260,6 +264,11 @@ public class RankedPvmPlugin extends Plugin
 		}
 		r.completed = completed;
 		log.debug("Room ended: {} completed={}", r.room, completed);
+		if (!completed && r.hitsDealt == 0 && r.hitsTaken.isEmpty())
+		{
+			// walked through a room's area without fighting (the Guardian room is also the way between rooms)
+			return;
+		}
 
 		if (completed && config.chatSummary())
 		{

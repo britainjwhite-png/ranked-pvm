@@ -29,7 +29,7 @@ class RoomRecord
 
 	/** [tick, npcId, amount] for each of your own hitsplats on an NPC */
 	List<int[]> hits = new ArrayList<>();
-	/** [tick, amount] for each hitsplat on you */
+	/** [tick, amount, hitsplatType] for each hitsplat on you; damageTaken counts only your damage/block splats */
 	List<int[]> hitsTaken = new ArrayList<>();
 	/** [tick, animationId] whenever your animation changes */
 	List<int[]> animations = new ArrayList<>();
