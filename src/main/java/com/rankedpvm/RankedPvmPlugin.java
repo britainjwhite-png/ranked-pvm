@@ -83,7 +83,7 @@ import net.runelite.client.util.Text;
 )
 public class RankedPvmPlugin extends Plugin
 {
-	private static final Pattern COMPLETE = Pattern.compile(
+	static final Pattern COMPLETE = Pattern.compile(
 		"Challenge complete: (.+?)\\. Duration: (\\d+:\\d+(?:\\.\\d+)?)(?:.*?Total: (\\d+:\\d+(?:\\.\\d+)?))?");
 
 	@Inject
@@ -569,18 +569,9 @@ public class RankedPvmPlugin extends Plugin
 	{
 		try
 		{
-			byte[] payload = Base64.getDecoder().decode(m.getPayload());
-			Signature v = Signature.getInstance("SHA256withECDSA");
-			v.initVerify(badgeKey);
-			v.update(payload);
-			if (!v.verify(Base64.getDecoder().decode(m.getSig())))
-			{
-				return;
-			}
-			JsonObject o = gson.fromJson(new String(payload, StandardCharsets.UTF_8), JsonObject.class);
-			long age = System.currentTimeMillis() / 1000 - o.get("iat").getAsLong();
+			JsonObject o = verifiedBadge(badgeKey, m.getPayload(), m.getSig(), gson, System.currentTimeMillis() / 1000);
 			PartyMember who = partyService.getMemberById(m.getMemberId());
-			if (age > BADGE_MAX_AGE_S || who == null
+			if (o == null || who == null
 				|| !Text.standardize(who.getDisplayName()).equals(Text.standardize(o.get("rsn").getAsString())))
 			{
 				return;
@@ -592,6 +583,25 @@ public class RankedPvmPlugin extends Plugin
 		{
 			log.debug("Ranked PvM ignored a party rank it could not check", e);
 		}
+	}
+
+	/**
+	 * The badge's contents if the server's signature matches and it is no older than 48 hours, otherwise null.
+	 * Kept separate from the party code so it can be unit tested.
+	 */
+	static JsonObject verifiedBadge(PublicKey key, String payloadB64, String sigB64, Gson gson, long nowSeconds) throws Exception
+	{
+		byte[] payload = Base64.getDecoder().decode(payloadB64);
+		Signature v = Signature.getInstance("SHA256withECDSA");
+		v.initVerify(key);
+		v.update(payload);
+		if (!v.verify(Base64.getDecoder().decode(sigB64)))
+		{
+			return null;
+		}
+		JsonObject o = gson.fromJson(new String(payload, StandardCharsets.UTF_8), JsonObject.class);
+		long age = nowSeconds - o.get("iat").getAsLong();
+		return age > BADGE_MAX_AGE_S ? null : o;
 	}
 
 	private void updatePartyPanel()
@@ -931,7 +941,7 @@ public class RankedPvmPlugin extends Plugin
 	 * The room's official time starts before the end by the "Duration" in the Challenge complete line. Hits before that
 	 * (walking in, the previous room's leftovers) are dropped, so totals match Combat Logger / runelogs exactly.
 	 */
-	private static void trimToOfficialTime(RoomRecord r)
+	static void trimToOfficialTime(RoomRecord r)
 	{
 		Integer ticks = durationTicks(r.officialDuration);
 		if (ticks == null)
@@ -961,7 +971,7 @@ public class RankedPvmPlugin extends Plugin
 	}
 
 	/** "2:07" or "7:21.60" to game ticks (0.6 s each) */
-	private static Integer durationTicks(String d)
+	static Integer durationTicks(String d)
 	{
 		if (d == null)
 		{
