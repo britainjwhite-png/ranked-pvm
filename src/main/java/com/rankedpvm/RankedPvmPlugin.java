@@ -123,6 +123,7 @@ public class RankedPvmPlugin extends Plugin
 	private ConfigManager configManager;
 
 	private ScheduledFuture<?> refreshTask;
+	private final List<ScheduledFuture<?>> checkBacks = new java.util.concurrent.CopyOnWriteArrayList<>();
 	private static final String RANKS_PAGE = "https://rankedpvm.com/ranks/";
 
 	/** where the last SR change came from, shown by RankedPvmChangeOverlay */
@@ -233,6 +234,8 @@ public class RankedPvmPlugin extends Plugin
 			refreshTask.cancel(false);
 			refreshTask = null;
 		}
+		checkBacks.forEach(f -> f.cancel(false));
+		checkBacks.clear();
 		wsClient.unregisterMessage(RankShareMessage.class);
 		partyRanks.clear();
 		finish(false);
@@ -693,6 +696,10 @@ public class RankedPvmPlugin extends Plugin
 			{
 				requestLinkCode();
 			}
+			if (res.has("rank_updating") && res.get("rank_updating").getAsBoolean())
+			{
+				panel.showStatus("Raid done. Rank updating, usually a few minutes...");
+			}
 			JsonElement lr = res.get("last_raid_ranked");
 			if (lr != null && !lr.isJsonNull() && !lr.getAsBoolean())
 			{
@@ -835,6 +842,15 @@ public class RankedPvmPlugin extends Plugin
 			{
 				executor.submit(this::sendPending);
 				refreshMe();
+				if (res.has("rank_updating") && res.get("rank_updating").getAsBoolean())
+				{
+					// the server re-rates a few minutes after the raid (once Combat Logger's upload is on runelogs): check back
+					panel.showStatus("Raid done. Rank updating, usually a few minutes...");
+					for (int min : new int[]{3, 6, 12, 22})
+					{
+						checkBacks.add(executor.schedule(this::refreshMe, min, TimeUnit.MINUTES));
+					}
+				}
 			}
 		});
 	}
