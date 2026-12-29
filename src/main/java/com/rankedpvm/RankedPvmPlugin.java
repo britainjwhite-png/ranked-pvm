@@ -130,6 +130,8 @@ public class RankedPvmPlugin extends Plugin
 	{
 		current = new RoomRecord();
 		current.room = room;
+		Player me = client.getLocalPlayer();
+		current.rsn = me == null ? null : me.getName();
 		current.region = region;
 		current.firstTick = tick;
 		current.lastTick = tick;

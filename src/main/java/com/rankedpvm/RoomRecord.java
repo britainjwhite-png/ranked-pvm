@@ -11,6 +11,8 @@ class RoomRecord
 {
 	int formatVersion = 1;
 	String content = "TFA";
+	/** your own character name only */
+	String rsn;
 	String room;
 	int region;
 	long startedAtMillis;
