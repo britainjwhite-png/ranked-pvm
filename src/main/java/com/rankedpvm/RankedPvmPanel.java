@@ -117,7 +117,8 @@ class RankedPvmPanel extends PluginPanel
 		});
 	}
 
-	void showRank(String tier, Integer sr, Integer change, String status, String best, String workOn, Integer raids)
+	void showRank(String tier, Integer sr, Integer change, String status, String best, String workOn, Integer raids,
+		String nextTier, Integer srToNext)
 	{
 		later(() ->
 		{
@@ -130,6 +131,18 @@ class RankedPvmPanel extends PluginPanel
 			String delta = change == null || change == 0 ? "" : (change > 0 ? " (+" + change + ")" : " (" + change + ")");
 			rank.setText((tier == null ? "" : tier + " · ") + sr + " SR" + delta);
 			StringBuilder sb = new StringBuilder();
+			if (change != null && change != 0)
+			{
+				sb.append(change > 0 ? "+" : "").append(change).append(" SR from your last raid<br>");
+			}
+			if (nextTier != null && srToNext != null)
+			{
+				sb.append("<b>").append(srToNext).append(" SR</b> to ").append(nextTier).append("<br>");
+			}
+			else if (sr != null && tier != null && nextTier == null && srToNext == null && "Eye of the Archive".equals(tier))
+			{
+				sb.append("Top tier<br>");
+			}
 			if ("provisional".equals(status))
 			{
 				sb.append("Placement raids still to go.<br>");

@@ -466,11 +466,12 @@ public class RankedPvmPlugin extends Plugin
 				if (rk != null && rk.isJsonObject())
 				{
 					JsonObject o = rk.getAsJsonObject();
-					panel.showRank(str(o, "tier"), num(o, "sr"), num(o, "sr_change"), str(o, "status"), str(o, "best"), str(o, "work_on"), num(o, "raids"));
+					panel.showRank(str(o, "tier"), num(o, "sr"), num(o, "sr_change"), str(o, "status"), str(o, "best"), str(o, "work_on"), num(o, "raids"),
+						str(o, "next_tier"), num(o, "sr_to_next"));
 				}
 				else
 				{
-					panel.showRank(null, null, null, null, null, null, null);
+					panel.showRank(null, null, null, null, null, null, null, null, null);
 				}
 			}
 			else
