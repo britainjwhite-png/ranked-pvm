@@ -131,7 +131,7 @@ class RankedPvmPanel extends PluginPanel
 	{
 		later(() ->
 		{
-			link.setText(wrap("Taxpayers members: type <b>/link " + code + "</b> in the clan Discord to get your report cards here. The code lasts 15 minutes."));
+			link.setText(wrap("Taxpayers members: type <b>/link " + code + "</b> in the clan Discord to see your rank and report cards here. The code lasts 15 minutes."));
 			newCode.setVisible(true);
 		});
 	}
