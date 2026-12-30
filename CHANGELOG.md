@@ -7,7 +7,7 @@ Not yet on the Plugin Hub. Every change is in the [commit history](https://githu
 ### 30 December 2026
 
 - After a raid the plugin checks every 30 seconds (from 90 seconds) until the new rank is in, instead of at 3, 6, 12 and 22 minutes.
-- New rank card, styled like the stream overlay: tier emblem, tier, SR, a bar for progress through the tier and the SR to the next one. The SR change and where it came from show under the rank in the same card (the separate box is gone). Its size is a setting, "Rank card size" (75-200%).
+- New rank overlay with no box, in two styles (setting "Rank overlay style"): Badge, your emblem in a ring that fills toward the next tier with SR and tier under it, or Minimal, emblem, tier and SR on one line with a thin bar. Outlined text reads on any background. The SR change and where it came from show under it. Size is a setting, "Rank overlay size" (50-200%).
 
 ### 29 December 2026
 

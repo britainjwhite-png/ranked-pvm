@@ -4,11 +4,13 @@ import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
-import java.awt.FontMetrics;
 import java.awt.GradientPaint;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.font.TextAttribute;
+import java.awt.geom.AffineTransform;
+import java.awt.geom.Arc2D;
+import java.awt.geom.Ellipse2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.Collections;
@@ -20,10 +22,11 @@ import net.runelite.client.ui.overlay.OverlayPosition;
 import net.runelite.client.util.ImageUtil;
 
 /**
- * Optional rank card, styled like the Ranked PvM stream overlay: tier emblem, tier, SR, a bar for progress through the tier
- * and the SR to the next one. Off by default; hidden in the raid unless the player chooses otherwise. After your SR changes,
- * where it came from ("+29 SR this raid", then damage +14, uptime +8 ...) shows under the rank in the same card for a few
- * seconds and fades out. Only your own rank; nothing during a fight.
+ * Optional rank overlay, no box: your tier emblem, SR and progress to the next tier, in one of two styles.
+ * Badge: the emblem inside a ring that fills toward the next tier, SR and tier under it. Minimal: emblem, tier and SR on one
+ * line, a thin bar and the SR to the next tier. Text is outlined so it reads on any background. After your SR changes, where
+ * it came from ("+29 SR", damage +14, uptime +8 ...) shows under it for a few seconds and fades out.
+ * Off by default; hidden in the raid unless the player chooses otherwise. Only your own rank; nothing during a fight.
  */
 class RankedPvmOverlay extends Overlay
 {
@@ -34,20 +37,18 @@ class RankedPvmOverlay extends Overlay
 		{new Color(0xcc9e26), new Color(0xffdb73)}, {new Color(0x219e99), new Color(0x8cebdb)},
 		{new Color(0x804dc7), new Color(0xcca8ff)}, {new Color(0xcc332e), new Color(0xffb366)}};
 	private static final Color INK = new Color(0xf2f4f6);
-	private static final Color MUTED = new Color(0xa7afbb);
+	private static final Color MUTED = new Color(0xc2c8d0);
 	private static final Color UP = new Color(0x6fdc9c);
 	private static final Color DOWN = new Color(0xef7a6b);
-	private static final int W = 250;
-	private static final int PAD = 10;
-	private static final int EMB = 52;
 	private static final long SHOW_MS = 12_000;
 	private static final long FADE_MS = 2_500;
 
-	private static final Font TIER_FONT = tracked(new Font(Font.SANS_SERIF, Font.BOLD, 11), 0.12f);
-	private static final Font BRAND_FONT = tracked(new Font(Font.SANS_SERIF, Font.BOLD, 8), 0.16f);
-	private static final Font SR_FONT = new Font(Font.SANS_SERIF, Font.BOLD, 26);
-	private static final Font SMALL_FONT = new Font(Font.SANS_SERIF, Font.BOLD, 11);
-	private static final Font SUB_FONT = new Font(Font.SANS_SERIF, Font.PLAIN, 10);
+	private static final Font BIG = new Font(Font.SANS_SERIF, Font.BOLD, 17);
+	private static final Font MID = new Font(Font.SANS_SERIF, Font.BOLD, 14);
+	private static final Font LABEL = new Font(Font.SANS_SERIF, Font.BOLD, 9)
+		.deriveFont(Collections.singletonMap(TextAttribute.TRACKING, 0.1f));
+	private static final Font BOLD_SMALL = new Font(Font.SANS_SERIF, Font.BOLD, 11);
+	private static final Font SMALL = new Font(Font.SANS_SERIF, Font.PLAIN, 10);
 
 	private final Map<String, BufferedImage> emblems = new HashMap<>();
 	private final RankedPvmPlugin plugin;
@@ -68,11 +69,6 @@ class RankedPvmOverlay extends Overlay
 		}
 	}
 
-	private static Font tracked(Font f, float tracking)
-	{
-		return f.deriveFont(Collections.singletonMap(TextAttribute.TRACKING, tracking));
-	}
-
 	@Override
 	public Dimension render(Graphics2D g)
 	{
@@ -87,123 +83,162 @@ class RankedPvmOverlay extends Overlay
 		g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
 		g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
 		g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
-		g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-		// size from the "Rank card size" setting (75-200%); the card is drawn at that size, so text stays sharp
-		float scale = Math.max(0.75f, Math.min(2f, config.cardSize() / 100f));
-		java.awt.geom.AffineTransform before = g.getTransform();
+		// size from the "Rank overlay size" setting (50-200%); drawn at that size, so text stays sharp
+		float scale = Math.max(0.5f, Math.min(2f, config.cardSize() / 100f));
+		AffineTransform before = g.getTransform();
 		g.scale(scale, scale);
 
 		int ti = tierIndex(tier);
 		Color tc = ti < 0 ? MUTED : COLOURS[ti][0];
 		Color hi = ti < 0 ? INK : COLOURS[ti][1];
-
-		RankedPvmPlugin.Breakdown b = activeBreakdown();
-		float fade = b == null ? 0f : fadeFor();
-		int rankH = PAD * 2 + EMB + 4;
-		int changeH = b == null ? 0 : 22 + 15 * b.parts.size();
-		int h = rankH + changeH;
-
-		// card: dark gradient, thin border, tier stripe on the left
-		RoundRectangle2D card = new RoundRectangle2D.Float(0, 0, W, h, 14, 14);
-		g.setPaint(new GradientPaint(0, 0, new Color(18, 20, 25, 235), 0, h, new Color(11, 12, 16, 235)));
-		g.fill(card);
-		g.setColor(new Color(255, 255, 255, 20));
-		g.setStroke(new BasicStroke(1f));
-		g.draw(card);
-		java.awt.Shape oldClip = g.getClip();
-		g.clip(card);
-		g.setColor(tc);
-		g.fillRect(0, 0, 4, h);
-		g.setClip(oldClip);
-
-		// emblem
-		BufferedImage emblem = ti < 0 ? null : emblems.get(tier);
-		int ey = PAD + 2;
-		if (emblem != null)
-		{
-			g.drawImage(emblem, PAD + 2, ey, EMB, EMB, null);
-		}
-
-		int x = PAD + 2 + EMB + 10;
-		int right = W - PAD - 2;
-
-		// tier name and brand
-		g.setFont(TIER_FONT);
-		g.setColor(hi);
-		String name = tier.toUpperCase();
-		g.drawString(name, x, PAD + 12);
-		int nameEnd = x + g.getFontMetrics().stringWidth(name);
-		g.setFont(BRAND_FONT);
-		String brand = "TFA RANKED";
-		int brandX = right - g.getFontMetrics().stringWidth(brand);
-		if (brandX > nameEnd + 8 && scale >= 0.9f)    // long tier names (Eye of the Archive) take the whole line; too small to read under 90%
-		{
-			g.setColor(new Color(MUTED.getRed(), MUTED.getGreen(), MUTED.getBlue(), 180));
-			g.drawString(brand, brandX, PAD + 11);
-		}
-
-		// SR
-		g.setFont(SR_FONT);
-		g.setColor(INK);
-		String srText = String.valueOf(sr);
-		int srY = PAD + 38;
-		g.drawString(srText, x, srY);
-		int srW = g.getFontMetrics().stringWidth(srText);
-		g.setFont(SMALL_FONT);
-		g.setColor(MUTED);
-		g.drawString("SR", x + srW + 4, srY);
-
-		// progress through the tier
 		Integer toNext = plugin.getOverlayToNext();
 		Integer floor = plugin.getOverlayFloor();
-		int barY = srY + 6;
-		int barW = right - x;
-		g.setColor(new Color(255, 255, 255, 20));
-		g.fillRoundRect(x, barY, barW, 5, 5, 5);
-		if (toNext != null && floor != null && sr + toNext > floor)
-		{
-			float p = Math.max(0f, Math.min(1f, (sr - floor) / (float) (sr + toNext - floor)));
-			int fw = Math.max(5, Math.round(barW * p));
-			g.setPaint(new GradientPaint(x, 0, tc, x + fw, 0, hi));
-			g.fillRoundRect(x, barY, fw, 5, 5, 5);
-		}
-		else if (toNext == null)
-		{
-			g.setPaint(new GradientPaint(x, 0, tc, x + barW, 0, hi));
-			g.fillRoundRect(x, barY, barW, 5, 5, 5);
-		}
-
-		// SR to the next tier
-		g.setFont(SUB_FONT);
-		g.setColor(MUTED);
+		float progress = toNext == null ? 1f
+			: floor == null || sr + toNext <= floor ? 0f
+			: Math.max(0f, Math.min(1f, (sr - floor) / (float) (sr + toNext - floor)));
 		String next = plugin.getOverlayNextTier();
-		String sub = toNext == null || next == null ? "Top tier"
-			: toNext + " SR to " + ("Eye of the Archive".equals(next) ? "the Eye" : next);
-		g.drawString(sub, x, barY + 17);
+		String toNextText = toNext == null || next == null ? "Top tier"
+			: toNext + " to " + ("Eye of the Archive".equals(next) ? "the Eye" : next);
+		BufferedImage emblem = ti < 0 ? null : emblems.get(tier);
+		RankedPvmPlugin.Breakdown b = activeBreakdown();
 
-		// where the last SR change came from, under the rank
+		Dimension d = config.cardStyle() == RankedPvmConfig.RankStyle.MINIMAL
+			? minimal(g, tier, sr, hi, tc, progress, toNextText, emblem, b)
+			: badge(g, tier, sr, hi, progress, emblem, b);
+		g.setTransform(before);
+		return new Dimension(Math.round(d.width * scale), Math.round(d.height * scale));
+	}
+
+	/** Emblem in a progress ring, SR and tier under it. */
+	private Dimension badge(Graphics2D g, String tier, int sr, Color hi, float progress, BufferedImage emblem,
+		RankedPvmPlugin.Breakdown b)
+	{
+		g.setFont(LABEL);
+		int w = Math.max(84, g.getFontMetrics().stringWidth(tier.toUpperCase()) + 8);   // Eye of the Archive is wider than the ring
 		if (b != null)
 		{
-			int y = rankH;
-			g.setColor(new Color(255, 255, 255, Math.round(18 * fade)));
-			g.drawLine(PAD + 2, y - 2, right, y - 2);
-			g.setFont(SMALL_FONT);
-			g.setColor(alpha(b.change >= 0 ? UP : DOWN, fade));
-			g.drawString((b.change > 0 ? "+" : "") + b.change + " SR this raid", PAD + 6, y + 13);
-			g.setFont(SUB_FONT);
-			FontMetrics fm = g.getFontMetrics();
-			int ly = y + 13;
+			g.setFont(SMALL);
 			for (String[] p : b.parts)
 			{
-				ly += 15;
-				g.setColor(alpha(MUTED, fade));
-				g.drawString(p[0], PAD + 14, ly);
-				g.setColor(alpha(p[1].startsWith("-") ? DOWN : UP, fade));
-				g.drawString(p[1], right - fm.stringWidth(p[1]), ly);
+				w = Math.max(w, g.getFontMetrics().stringWidth(p[0] + "  " + p[1]) + 8);
 			}
 		}
-		g.setTransform(before);
-		return new Dimension(Math.round(W * scale), Math.round(h * scale));
+		float cx = w / 2f;
+		float ring = 60;
+		float cy = 4 + ring / 2;
+		g.setStroke(new BasicStroke(4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+		g.setColor(new Color(0, 0, 0, 120));
+		g.draw(new Ellipse2D.Float(cx - ring / 2, cy - ring / 2, ring, ring));
+		if (progress > 0)
+		{
+			g.setColor(hi);
+			g.draw(new Arc2D.Float(cx - ring / 2, cy - ring / 2, ring, ring, 90, -360f * Math.max(progress, 0.02f), Arc2D.OPEN));
+		}
+		if (emblem != null)
+		{
+			g.drawImage(emblem, Math.round(cx - 22), Math.round(cy - 22), 44, 44, null);
+		}
+		int y = Math.round(cy + ring / 2) + 19;
+		g.setFont(BIG);
+		centered(g, String.valueOf(sr), cx, y, INK);
+		g.setFont(LABEL);
+		y += 12;
+		centered(g, tier.toUpperCase(), cx, y, hi);
+		if (b != null)
+		{
+			float a = fadeFor();
+			g.setFont(BOLD_SMALL);
+			y += 17;
+			centered(g, signed(b.change) + " SR", cx, y, alpha(b.change >= 0 ? UP : DOWN, a));
+			g.setFont(SMALL);
+			for (String[] p : b.parts)
+			{
+				y += 13;
+				int lw = g.getFontMetrics().stringWidth(p[0] + "  ");
+				int vw = g.getFontMetrics().stringWidth(p[1]);
+				float x0 = cx - (lw + vw) / 2f;
+				outlined(g, p[0], x0, y, alpha(MUTED, a), a);
+				outlined(g, p[1], x0 + lw, y, alpha(p[1].startsWith("-") ? DOWN : UP, a), a);
+			}
+		}
+		return new Dimension(w, y + 5);
+	}
+
+	/** Emblem, then "Curator 1748 SR" on one line, a thin bar and the SR to the next tier. */
+	private Dimension minimal(Graphics2D g, String tier, int sr, Color hi, Color tc, float progress, String toNextText,
+		BufferedImage emblem, RankedPvmPlugin.Breakdown b)
+	{
+		int e = 34;
+		if (emblem != null)
+		{
+			g.drawImage(emblem, 0, 2, e, e, null);
+		}
+		int x = e + 6;
+		g.setFont(MID);
+		outlined(g, tier, x, 16, hi, 1f);
+		int tw = g.getFontMetrics().stringWidth(tier);
+		String srText = sr + " SR";
+		outlined(g, srText, x + tw + 6, 16, INK, 1f);
+		int lineW = tw + 6 + g.getFontMetrics().stringWidth(srText);
+		int barW = Math.max(110, lineW);
+		g.setColor(new Color(0, 0, 0, 150));
+		g.fill(new RoundRectangle2D.Float(x, 22, barW, 4, 4, 4));
+		if (progress > 0)
+		{
+			float fw = Math.max(4, barW * progress);
+			g.setPaint(new GradientPaint(x, 0, tc, x + fw, 0, hi));
+			g.fill(new RoundRectangle2D.Float(x, 22, fw, 4, 4, 4));
+		}
+		g.setFont(SMALL);
+		outlined(g, toNextText, x, 38, MUTED, 1f);
+		int w = x + barW + 2;
+		int y = 40;
+		if (b != null)
+		{
+			float a = fadeFor();
+			g.setFont(BOLD_SMALL);
+			y += 14;
+			outlined(g, signed(b.change) + " SR this raid", x, y, alpha(b.change >= 0 ? UP : DOWN, a), a);
+			g.setFont(SMALL);
+			for (String[] p : b.parts)
+			{
+				y += 13;
+				outlined(g, p[0], x + 6, y, alpha(MUTED, a), a);
+				outlined(g, p[1], x + barW - g.getFontMetrics().stringWidth(p[1]), y, alpha(p[1].startsWith("-") ? DOWN : UP, a), a);
+			}
+			y += 4;
+		}
+		return new Dimension(w, y);
+	}
+
+	/** Text with a soft dark outline, so it reads on any background; fades with the text. */
+	private static void outlined(Graphics2D g, String s, float x, float y, Color c, float a)
+	{
+		g.setColor(new Color(0, 0, 0, Math.round(200 * a)));
+		for (int dx = -1; dx <= 1; dx++)
+		{
+			for (int dy = -1; dy <= 1; dy++)
+			{
+				if (dx != 0 || dy != 0)
+				{
+					g.drawString(s, x + dx, y + dy);
+				}
+			}
+		}
+		g.setColor(new Color(0, 0, 0, Math.round(110 * a)));
+		g.drawString(s, x + 1, y + 2);
+		g.setColor(c);
+		g.drawString(s, x, y);
+	}
+
+	private static void centered(Graphics2D g, String s, float cx, float y, Color c)
+	{
+		outlined(g, s, cx - g.getFontMetrics().stringWidth(s) / 2f, y, c, c.getAlpha() / 255f);
+	}
+
+	private static String signed(int n)
+	{
+		return (n > 0 ? "+" : "") + n;
 	}
 
 	private static int tierIndex(String tier)

@@ -47,7 +47,7 @@ public interface RankedPvmConfig extends Config
 	@ConfigItem(
 		keyName = "showOverlay",
 		name = "Show rank overlay",
-		description = "An on-screen card with your tier, SR and progress to the next tier (needs uploads on).",
+		description = "Your tier emblem, SR and progress to the next tier on screen (needs uploads on).",
 		position = 2
 	)
 	default boolean showOverlay()
@@ -66,13 +66,43 @@ public interface RankedPvmConfig extends Config
 		return false;
 	}
 
-	@Range(min = 75, max = 200)
+	enum RankStyle
+	{
+		BADGE("Badge"),
+		MINIMAL("Minimal");
+
+		private final String label;
+
+		RankStyle(String label)
+		{
+			this.label = label;
+		}
+
+		@Override
+		public String toString()
+		{
+			return label;
+		}
+	}
+
+	@ConfigItem(
+		keyName = "cardStyle",
+		name = "Rank overlay style",
+		description = "Badge: your emblem in a ring that fills toward the next tier. Minimal: emblem, tier and SR on one line with a thin bar.",
+		position = 4
+	)
+	default RankStyle cardStyle()
+	{
+		return RankStyle.BADGE;
+	}
+
+	@Range(min = 50, max = 200)
 	@Units(Units.PERCENT)
 	@ConfigItem(
 		keyName = "cardSize",
-		name = "Rank card size",
-		description = "How big the rank overlay card is drawn (100% is the normal size).",
-		position = 4
+		name = "Rank overlay size",
+		description = "How big the rank overlay is drawn (100% is the normal size).",
+		position = 5
 	)
 	default int cardSize()
 	{
