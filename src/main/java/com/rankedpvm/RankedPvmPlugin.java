@@ -71,13 +71,15 @@ import net.runelite.client.util.Filepath;
 import net.runelite.client.util.Text;
 
 /**
- * Month 1 logger: records the local player's own stats in each Fractured Archive room and saves them to a file
- * in .runelite/plugin-data/ranked-pvm/tfa. Nothing is sent anywhere, and nothing is shown during a fight.
+ * Ranked PvM: records the local player's own stats in each Fractured Archive room (saved in
+ * .runelite/plugin-data/ranked-pvm). With "Upload rooms for TFA ranks" turned on (off by default), it sends those
+ * stats to api.rankedpvm.com and shows the rank that comes back. Nothing is shown during a fight, and nothing about
+ * other players is recorded or sent; party rank badges are checked with a key shipped in the plugin.
  */
 @Slf4j
 @PluginDescriptor(
 	name = "Ranked PvM",
-	description = "Records your own stats for each room of The Fractured Archive",
+	description = "TFA ranks from your own room stats. Uploading is off until you turn it on",
 	tags = {"tfa", "raid", "stats", "rank"},
 	internalName = "ranked-pvm"
 )
@@ -164,7 +166,24 @@ public class RankedPvmPlugin extends Plugin
 	private volatile String cardUrl;
 	/** this player's own signed rank, shared with the party only if they turned that on */
 	private volatile JsonObject myBadge;
-	private volatile PublicKey badgeKey;
+	/**
+	 * The Ranked PvM server's public key for party rank badges (also served at api.rankedpvm.com/v1/pubkey). Shipped in the
+	 * plugin so checking a teammate's badge never contacts the server: players who haven't turned uploading on send nothing.
+	 */
+	static final String BADGE_KEY = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwRVPRtEX9wrk3KzBGxRNW9hjzH6kIuuOd5hZiKJDwzVHkq8kAjI7Osl/3wQPtogC2n5rN0OJT8510Z1B9VWBEg==";
+	private static final PublicKey badgeKey = loadBadgeKey();
+
+	private static PublicKey loadBadgeKey()
+	{
+		try
+		{
+			return KeyFactory.getInstance("EC").generatePublic(new X509EncodedKeySpec(Base64.getDecoder().decode(BADGE_KEY)));
+		}
+		catch (Exception e)
+		{
+			return null;
+		}
+	}
 	/** party member id -> "Name: Tier SR", only for ranks that passed the signature check */
 	private final Map<Long, String> partyRanks = new ConcurrentHashMap<>();
 	private static final long BADGE_MAX_AGE_S = 48 * 3600;
@@ -542,25 +561,8 @@ public class RankedPvmPlugin extends Plugin
 		{
 			return;
 		}
-		PublicKey key = badgeKey;
-		if (key == null)
+		if (badgeKey == null)
 		{
-			api.publicKey(res ->
-			{
-				if (res == null || !res.has("key"))
-				{
-					return;
-				}
-				try
-				{
-					badgeKey = KeyFactory.getInstance("EC").generatePublic(new X509EncodedKeySpec(Base64.getDecoder().decode(res.get("key").getAsString())));
-					checkShared(m);
-				}
-				catch (Exception e)
-				{
-					log.debug("Ranked PvM could not read the server key", e);
-				}
-			});
 			return;
 		}
 		checkShared(m);
@@ -685,7 +687,7 @@ public class RankedPvmPlugin extends Plugin
 	private void refreshMe()
 	{
 		String s = secret;
-		if (s == null)
+		if (s == null || !config.uploadRooms())
 		{
 			return;
 		}
@@ -835,7 +837,7 @@ public class RankedPvmPlugin extends Plugin
 	private void requestLinkCode()
 	{
 		String s = secret;
-		if (s == null)
+		if (s == null || !config.uploadRooms())
 		{
 			return;
 		}

@@ -48,10 +48,6 @@ class ApiClient
 		send(auth(secret).url(BASE + "/v1/me").get().build(), done);
 	}
 
-	void publicKey(Consumer<JsonObject> done)
-	{
-		send(new Request.Builder().url(BASE + "/v1/pubkey").get().build(), done);
-	}
 
 	void uploadRoom(String secret, String roomJson, Consumer<JsonObject> done)
 	{

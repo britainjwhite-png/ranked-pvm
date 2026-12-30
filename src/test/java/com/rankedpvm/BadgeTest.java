@@ -8,9 +8,12 @@ import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
+import java.security.KeyFactory;
 import java.security.KeyPairGenerator;
+import java.security.PublicKey;
 import java.security.Signature;
 import java.security.spec.ECGenParameterSpec;
+import java.security.spec.X509EncodedKeySpec;
 import java.util.Base64;
 import org.junit.Before;
 import org.junit.Test;
@@ -84,5 +87,13 @@ public class BadgeTest
 		assertNull(RankedPvmPlugin.verifiedBadge(server.getPublic(), old, sign(server, old), gson, NOW));
 		String justInTime = payload(NOW - 48 * 3600);
 		assertNotNull(RankedPvmPlugin.verifiedBadge(server.getPublic(), justInTime, sign(server, justInTime), gson, NOW));
+	}
+
+	@Test
+	public void shippedServerKeyIsAValidEcKey() throws Exception
+	{
+		// party badges are checked with this key, shipped in the plugin, so no server call is needed
+		PublicKey k = KeyFactory.getInstance("EC").generatePublic(new X509EncodedKeySpec(Base64.getDecoder().decode(RankedPvmPlugin.BADGE_KEY)));
+		assertEquals("EC", k.getAlgorithm());
 	}
 }
