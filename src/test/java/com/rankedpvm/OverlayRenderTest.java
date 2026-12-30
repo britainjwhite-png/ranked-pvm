@@ -90,6 +90,21 @@ public class OverlayRenderTest
 	}
 
 	@Test
+	public void scalesWithTheSizeSetByAltDrag() throws Exception
+	{
+		FakePlugin p = new FakePlugin();
+		RankedPvmOverlay o = new RankedPvmOverlay(p, config(true, false));
+		o.setPreferredSize(new Dimension(375, 0));   // what RuneLite stores after Alt + drag
+		BufferedImage img = new BufferedImage(420, 160, BufferedImage.TYPE_INT_ARGB);
+		Graphics2D g = img.createGraphics();
+		Dimension d = o.render(g);
+		g.dispose();
+		ImageIO.write(img, "png", new File("build/overlay-preview-big.png"));
+		assertEquals(375, d.width);
+		assertEquals(114, d.height);
+	}
+
+	@Test
 	public void hiddenWhenOffOrInARaid() throws Exception
 	{
 		assertNull(draw(new FakePlugin(), config(false, false), "off"));

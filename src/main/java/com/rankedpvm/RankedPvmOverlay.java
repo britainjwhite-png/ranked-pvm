@@ -62,6 +62,8 @@ class RankedPvmOverlay extends Overlay
 		this.plugin = plugin;
 		this.config = config;
 		setPosition(OverlayPosition.TOP_LEFT);
+		setResizable(true);          // Alt + drag a corner to resize; the whole card scales with its width
+		setMinimumSize(W / 2);
 		for (int i = 0; i < TIERS.length; i++)
 		{
 			emblems.put(TIERS[i], ImageUtil.loadImageResource(RankedPvmPlugin.class, "tiers/" + i + "_64.png"));
@@ -85,6 +87,10 @@ class RankedPvmOverlay extends Overlay
 		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 		g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
 		g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+		Dimension pref = getPreferredSize();
+		float scale = pref == null || pref.width <= 0 ? 1f : Math.max(0.5f, Math.min(3f, pref.width / (float) W));
+		java.awt.geom.AffineTransform before = g.getTransform();
+		g.scale(scale, scale);
 
 		int ti = tierIndex(tier);
 		Color tc = ti < 0 ? MUTED : COLOURS[ti][0];
@@ -195,7 +201,8 @@ class RankedPvmOverlay extends Overlay
 				g.drawString(p[1], right - fm.stringWidth(p[1]), ly);
 			}
 		}
-		return new Dimension(W, h);
+		g.setTransform(before);
+		return new Dimension(Math.round(W * scale), Math.round(h * scale));
 	}
 
 	private static int tierIndex(String tier)
