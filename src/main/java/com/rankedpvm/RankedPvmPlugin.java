@@ -117,16 +117,14 @@ public class RankedPvmPlugin extends Plugin
 	private RankedPvmOverlay overlay;
 
 	@Inject
-	private RankedPvmChangeOverlay changeOverlay;
-
-	@Inject
 	private ConfigManager configManager;
 
 	private ScheduledFuture<?> refreshTask;
 	private final List<ScheduledFuture<?>> checkBacks = new java.util.concurrent.CopyOnWriteArrayList<>();
+	private volatile ScheduledFuture<?> updatePoll;
 	private static final String RANKS_PAGE = "https://rankedpvm.com/ranks/";
 
-	/** where the last SR change came from, shown by RankedPvmChangeOverlay */
+	/** where the last SR change came from, shown under the rank by RankedPvmOverlay */
 	static class Breakdown
 	{
 		final int change;
@@ -197,7 +195,6 @@ public class RankedPvmPlugin extends Plugin
 		panel.howRanks.addActionListener(e -> LinkBrowser.browse(RANKS_PAGE));
 		wsClient.registerMessage(RankShareMessage.class);
 		overlayManager.add(overlay);
-		overlayManager.add(changeOverlay);
 		// ranks update hourly on the server: look every 10 minutes so the panel and overlay catch up without a click
 		refreshTask = executor.scheduleAtFixedRate(() ->
 		{
@@ -228,7 +225,6 @@ public class RankedPvmPlugin extends Plugin
 	{
 		clientToolbar.removeNavigation(navButton);
 		overlayManager.remove(overlay);
-		overlayManager.remove(changeOverlay);
 		if (refreshTask != null)
 		{
 			refreshTask.cancel(false);
@@ -236,6 +232,7 @@ public class RankedPvmPlugin extends Plugin
 		}
 		checkBacks.forEach(f -> f.cancel(false));
 		checkBacks.clear();
+		stopUpdatePoll();
 		wsClient.unregisterMessage(RankShareMessage.class);
 		partyRanks.clear();
 		finish(false);
@@ -710,6 +707,10 @@ public class RankedPvmPlugin extends Plugin
 			{
 				panel.showStatus("Raid done. Rank updating, usually a few minutes...");
 			}
+			else
+			{
+				stopUpdatePoll();
+			}
 			JsonElement lr = res.get("last_raid_ranked");
 			if (lr != null && !lr.isJsonNull() && !lr.getAsBoolean())
 			{
@@ -856,13 +857,23 @@ public class RankedPvmPlugin extends Plugin
 				{
 					// the server re-rates a few minutes after the raid (once Combat Logger's upload is on runelogs): check back
 					panel.showStatus("Raid done. Rank updating, usually a few minutes...");
-					for (int min : new int[]{3, 6, 12, 22})
-					{
-						checkBacks.add(executor.schedule(this::refreshMe, min, TimeUnit.MINUTES));
-					}
+					// 30 Dec: ask every 30 s (from 90 s) until the server says the update is done, at most 25 minutes
+					stopUpdatePoll();
+					updatePoll = executor.scheduleAtFixedRate(this::refreshMe, 90, 30, TimeUnit.SECONDS);
+					checkBacks.add(executor.schedule(this::stopUpdatePoll, 25, TimeUnit.MINUTES));
 				}
 			}
 		});
+	}
+
+	private void stopUpdatePoll()
+	{
+		ScheduledFuture<?> p = updatePoll;
+		updatePoll = null;
+		if (p != null)
+		{
+			p.cancel(false);
+		}
 	}
 
 	private void savePending(String name, String json)

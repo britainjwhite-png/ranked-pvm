@@ -4,13 +4,18 @@ Not yet on the Plugin Hub. Every change is in the [commit history](https://githu
 
 ## Unreleased
 
+### 30 December 2026
+
+- After a raid the plugin checks every 30 seconds (from 90 seconds) until the new rank is in, instead of at 3, 6, 12 and 22 minutes.
+- The SR change and where it came from now show under your rank in the same box, instead of in a separate box.
+
 ### 29 December 2026
 
 - Tests: reading the end-of-room message, room times, trimming rooms to their official time, damage taken,
   the room map, party-rank signatures, and a real recorded room checked against Combat Logger.
 - GitHub builds and tests the plugin on every push.
 - [VALIDATION.md](VALIDATION.md): 15 rooms compared with Combat Logger, plus a script to check your own raids.
-- After a raid the panel says the rank is updating, and checks back 3, 6, 12 and 22 minutes later.
+- After a raid the panel says the rank is updating, and checks back a few minutes later.
 - Ranks show for everyone, linked to Discord or not. The panel says when a raid wasn't ranked because nobody in the
   team used Combat Logger.
 - Fading "where your SR came from" breakdown on the overlay, the tier ladder in the panel, a "How ranks work" button,

@@ -19,11 +19,18 @@ import net.runelite.client.util.ImageUtil;
 
 /**
  * Optional small box with your own tier emblem, tier, SR and the SR to the next tier. Off by default; hidden in the raid
- * unless the player chooses otherwise.
+ * unless the player chooses otherwise. After your SR changes, where it came from ("+29 SR", then damage +14, uptime +8 ...)
+ * shows under the rank for a few seconds and fades out (30 Dec: was a separate box).
  */
 class RankedPvmOverlay extends OverlayPanel
 {
 	private static final Color GOLD = new Color(232, 180, 60);
+	private static final Color UP = new Color(95, 207, 138);
+	private static final Color DOWN = new Color(228, 106, 95);
+	private static final long SHOW_MS = 12_000;
+	private static final long FADE_MS = 2_500;
+	private long shownSince = -1;
+	private Object showing;
 	private static final String[] TIERS = {"Initiate", "Scribe", "Keeper", "Warden", "Curator", "Eye of the Archive"};
 	private final Map<String, BufferedImage> emblems = new HashMap<>();
 	private final RankedPvmPlugin plugin;
@@ -72,6 +79,47 @@ class RankedPvmOverlay extends OverlayPanel
 			.second(text)
 			.gap(new Point(6, 0))
 			.build());
+		addChange();
 		return super.render(graphics);
+	}
+
+	/** The last SR change and where it came from, under the rank, for SHOW_MS, fading over the last FADE_MS. */
+	private void addChange()
+	{
+		RankedPvmPlugin.Breakdown b = plugin.getBreakdown();
+		if (b == null)
+		{
+			return;
+		}
+		long now = System.currentTimeMillis();
+		if (showing != b)
+		{
+			showing = b;
+			shownSince = now;
+		}
+		long age = now - shownSince;
+		if (age > SHOW_MS)
+		{
+			plugin.clearBreakdown(b);
+			return;
+		}
+		float a = age > SHOW_MS - FADE_MS ? Math.max(0f, (SHOW_MS - age) / (float) FADE_MS) : 1f;
+		panelComponent.getChildren().add(LineComponent.builder()
+			.left((b.change > 0 ? "+" : "") + b.change + " SR this raid")
+			.leftColor(fade(b.change >= 0 ? UP : DOWN, a))
+			.build());
+		for (String[] p : b.parts)
+		{
+			boolean up = !p[1].startsWith("-");
+			panelComponent.getChildren().add(LineComponent.builder()
+				.left("  " + p[0]).leftColor(fade(Color.LIGHT_GRAY, a))
+				.right(p[1]).rightColor(fade(up ? UP : DOWN, a))
+				.build());
+		}
+	}
+
+	private static Color fade(Color c, float a)
+	{
+		return new Color(c.getRed(), c.getGreen(), c.getBlue(), Math.round(255 * a));
 	}
 }
