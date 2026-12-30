@@ -152,9 +152,14 @@ public class RankedPvmPlugin extends Plugin
 	@Getter
 	private volatile String overlayTier;
 	@Getter
-	private volatile String overlaySr;
+	private volatile Integer overlaySr;
 	@Getter
-	private volatile String overlayNext;
+	private volatile Integer overlayToNext;
+	@Getter
+	private volatile String overlayNextTier;
+	/** SR where the current tier starts (from the server's tier ladder), for the progress bar */
+	@Getter
+	private volatile Integer overlayFloor;
 	private volatile int lastRegion = -1;
 	private volatile String cardUrl;
 	/** this player's own signed rank, shared with the party only if they turned that on */
@@ -726,10 +731,13 @@ public class RankedPvmPlugin extends Plugin
 				Integer change = num(o, "sr_change");
 				Integer toNext = num(o, "sr_to_next");
 				overlayTier = sr == null ? null : str(o, "tier");
-				overlaySr = sr == null ? null : sr + " SR" + (change == null || change == 0 ? "" : (change > 0 ? " (+" + change + ")" : " (" + change + ")"));
-				overlayNext = toNext == null ? null : toNext + " to " + str(o, "next_tier");
+				overlaySr = sr;
+				overlayToNext = toNext;
+				overlayNextTier = str(o, "next_tier");
 				noteRaid(str(o, "raid"), change, o.get("why"));
-				panel.showLadder(ladderFrom(res.get("ladder")), sr == null ? null : str(o, "tier"));
+				List<Object[]> ladder = ladderFrom(res.get("ladder"));
+				overlayFloor = floorOf(ladder, str(o, "tier"));
+				panel.showLadder(ladder, sr == null ? null : str(o, "tier"));
 				cardUrl = str(o, "card_url");
 				panel.showCardLink(cardUrl != null);
 				JsonElement b = res.get("badge");
@@ -792,6 +800,22 @@ public class RankedPvmPlugin extends Plugin
 			default:
 				return skill.isEmpty() ? skill : Character.toUpperCase(skill.charAt(0)) + skill.substring(1);
 		}
+	}
+
+	static Integer floorOf(List<Object[]> ladder, String tier)
+	{
+		if (ladder == null || tier == null)
+		{
+			return null;
+		}
+		for (Object[] row : ladder)
+		{
+			if (tier.equals(row[0]))
+			{
+				return (Integer) row[1];
+			}
+		}
+		return null;
 	}
 
 	private static List<Object[]> ladderFrom(JsonElement el)
