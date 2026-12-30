@@ -3,6 +3,8 @@ package com.rankedpvm;
 import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
+import net.runelite.client.config.Range;
+import net.runelite.client.config.Units;
 
 @ConfigGroup(RankedPvmConfig.GROUP)
 public interface RankedPvmConfig extends Config
@@ -45,7 +47,7 @@ public interface RankedPvmConfig extends Config
 	@ConfigItem(
 		keyName = "showOverlay",
 		name = "Show rank overlay",
-		description = "A small on-screen box with your tier and SR (needs uploads on and your Discord linked).",
+		description = "An on-screen card with your tier, SR and progress to the next tier (needs uploads on).",
 		position = 2
 	)
 	default boolean showOverlay()
@@ -62,6 +64,19 @@ public interface RankedPvmConfig extends Config
 	default boolean overlayInRaids()
 	{
 		return false;
+	}
+
+	@Range(min = 75, max = 200)
+	@Units(Units.PERCENT)
+	@ConfigItem(
+		keyName = "cardSize",
+		name = "Rank card size",
+		description = "How big the rank overlay card is drawn (100% is the normal size).",
+		position = 4
+	)
+	default int cardSize()
+	{
+		return 100;
 	}
 
 	@ConfigItem(

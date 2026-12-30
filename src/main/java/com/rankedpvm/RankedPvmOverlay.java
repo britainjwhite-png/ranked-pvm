@@ -62,8 +62,6 @@ class RankedPvmOverlay extends Overlay
 		this.plugin = plugin;
 		this.config = config;
 		setPosition(OverlayPosition.TOP_LEFT);
-		setResizable(true);          // Alt + drag a corner to resize; the whole card scales with its width
-		setMinimumSize(W / 2);
 		for (int i = 0; i < TIERS.length; i++)
 		{
 			emblems.put(TIERS[i], ImageUtil.loadImageResource(RankedPvmPlugin.class, "tiers/" + i + "_64.png"));
@@ -86,9 +84,12 @@ class RankedPvmOverlay extends Overlay
 		}
 		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 		g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-		g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-		Dimension pref = getPreferredSize();
-		float scale = pref == null || pref.width <= 0 ? 1f : Math.max(0.5f, Math.min(3f, pref.width / (float) W));
+		g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+		g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+		g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+		g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+		// size from the "Rank card size" setting (75-200%); the card is drawn at that size, so text stays sharp
+		float scale = Math.max(0.75f, Math.min(2f, config.cardSize() / 100f));
 		java.awt.geom.AffineTransform before = g.getTransform();
 		g.scale(scale, scale);
 
@@ -135,7 +136,7 @@ class RankedPvmOverlay extends Overlay
 		g.setFont(BRAND_FONT);
 		String brand = "TFA RANKED";
 		int brandX = right - g.getFontMetrics().stringWidth(brand);
-		if (brandX > nameEnd + 8)    // long tier names (Eye of the Archive) take the whole line
+		if (brandX > nameEnd + 8 && scale >= 0.9f)    // long tier names (Eye of the Archive) take the whole line; too small to read under 90%
 		{
 			g.setColor(new Color(MUTED.getRed(), MUTED.getGreen(), MUTED.getBlue(), 180));
 			g.drawString(brand, brandX, PAD + 11);

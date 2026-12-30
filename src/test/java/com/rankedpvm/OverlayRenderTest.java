@@ -38,20 +38,26 @@ public class OverlayRenderTest
 
 	private static RankedPvmConfig config(boolean show, boolean inRaids)
 	{
+		return config(show, inRaids, 100);
+	}
+
+	private static RankedPvmConfig config(boolean show, boolean inRaids, int size)
+	{
 		return new RankedPvmConfig()
 		{
 			@Override public boolean showOverlay() { return show; }
 			@Override public boolean overlayInRaids() { return inRaids; }
+			@Override public int cardSize() { return size; }
 		};
 	}
 
 	private static Dimension draw(FakePlugin p, RankedPvmConfig c, String name) throws Exception
 	{
 		RankedPvmOverlay o = new RankedPvmOverlay(p, c);
-		BufferedImage img = new BufferedImage(300, 220, BufferedImage.TYPE_INT_ARGB);
+		BufferedImage img = new BufferedImage(560, 360, BufferedImage.TYPE_INT_ARGB);
 		Graphics2D g = img.createGraphics();
 		g.setColor(new Color(60, 52, 40));   // something like the game behind it
-		g.fillRect(0, 0, 300, 220);
+		g.fillRect(0, 0, 560, 360);
 		g.translate(20, 20);
 		Dimension d = o.render(g);
 		g.dispose();
@@ -90,18 +96,11 @@ public class OverlayRenderTest
 	}
 
 	@Test
-	public void scalesWithTheSizeSetByAltDrag() throws Exception
+	public void cardSizeSetting() throws Exception
 	{
-		FakePlugin p = new FakePlugin();
-		RankedPvmOverlay o = new RankedPvmOverlay(p, config(true, false));
-		o.setPreferredSize(new Dimension(375, 0));   // what RuneLite stores after Alt + drag
-		BufferedImage img = new BufferedImage(420, 160, BufferedImage.TYPE_INT_ARGB);
-		Graphics2D g = img.createGraphics();
-		Dimension d = o.render(g);
-		g.dispose();
-		ImageIO.write(img, "png", new File("build/overlay-preview-big.png"));
-		assertEquals(375, d.width);
-		assertEquals(114, d.height);
+		assertEquals(375, draw(new FakePlugin(), config(true, false, 150), "150").width);
+		assertEquals(188, draw(new FakePlugin(), config(true, false, 75), "75").width);
+		assertEquals(500, draw(new FakePlugin(), config(true, false, 900), "max").width);   // capped at 200%
 	}
 
 	@Test
