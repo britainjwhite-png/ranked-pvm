@@ -6,6 +6,11 @@ Not yet on the Plugin Hub. Every change is in the [commit history](https://githu
 
 ### 30 December 2026
 
+- *Delete my data* button in the side panel: removes everything this PC has sent, and turns uploads off.
+- Turning uploads off now clears the panel, the on-screen rank and party sharing straight away (your emblem, "< you" and the report card button used to stay).
+- Alts and name changes work: one install can upload for up to 5 characters.
+- Party ranks are checked with a key shipped in the plugin, so nothing contacts the server until uploads are on.
+- When the server refuses a room for good, the panel says so instead of "can't reach the server", and it isn't sent again.
 - Security: attack tests on a copy of the server found that typing a Taxpayers member's name into an upload could show their clan rank. Clan ranks and report cards now need the Discord link (`/link`). Also fixed: compression bombs, malformed requests, stalled clients, install floods from one address, and a full disk. See [SECURITY.md](SECURITY.md).
 - [ROADMAP.md](ROADMAP.md) added.
 - After a raid the plugin checks every 30 seconds (from 90 seconds) until the new rank is in, instead of at 3, 6, 12 and 22 minutes.

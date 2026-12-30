@@ -68,7 +68,7 @@ Uploads are **off by default**. Turn on *Upload rooms for TFA ranks* to send roo
 ### On the server
 
 - **Kept:** each install's id; a SHA-256 fingerprint of its key (never the key itself); the character name it uploads
-  for (an install stays tied to its first name); the Discord account it's linked to, if you linked; and your room records.
+  for (up to 5, for alts and name changes); the Discord account it's linked to, if you linked; and your room records.
 - **Not kept:** IP addresses (held in memory for an hour only when one creates an install). The web server and the API keep no request logs.
 - **Checks on every upload:** the server refuses rooms it doesn't know, impossible lengths, rows of the wrong shape,
   and damage totals that don't add up to the hits listed. Each install can upload at most 60 rooms an hour.
@@ -76,7 +76,9 @@ Uploads are **off by default**. Turn on *Upload rooms for TFA ranks* to send roo
 - **Party badges** are signed by the server with a private key that never leaves it. The plugin checks the signature,
   that the badge is under 48 hours old, and that it matches the teammate's name.
 
-To stop: turn uploads off. To unlink or have your uploads deleted, contact Downfall Os.
+To stop: turn uploads off. **To delete everything:** press *Delete my data* in the side panel. It removes your rooms, your
+Discord link and this PC's key from the server straight away, and turns uploads off. Weekly backups drop it within 28 days.
+The full privacy page is at [rankedpvm.com/privacy](https://rankedpvm.com/privacy/).
 
 ## Rules
 

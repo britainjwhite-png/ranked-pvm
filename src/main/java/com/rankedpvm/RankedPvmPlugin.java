@@ -26,6 +26,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.inject.Inject;
+import javax.swing.JOptionPane;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Actor;
@@ -194,6 +195,8 @@ public class RankedPvmPlugin extends Plugin
 	/** this PC's install secret for api.rankedpvm.com; kept in plugin-data, never in config (config syncs to the cloud) */
 	private volatile String secret;
 	private volatile boolean requestingInstall;
+	/** set by "Delete my data", so the panel confirms it instead of the usual uploads-off text */
+	private volatile boolean justDeleted;
 	private static final long PENDING_MAX_AGE_MS = 7L * 24 * 3600 * 1000;
 
 	private RoomRecord current;
@@ -216,6 +219,7 @@ public class RankedPvmPlugin extends Plugin
 				LinkBrowser.browse(url);
 			}
 		});
+		panel.deleteData.addActionListener(e -> confirmDelete());
 		panel.howRanks.addActionListener(e -> LinkBrowser.browse(RANKS_PAGE));
 		wsClient.registerMessage(RankShareMessage.class);
 		overlayManager.add(overlay);
@@ -655,9 +659,14 @@ public class RankedPvmPlugin extends Plugin
 	{
 		if (!config.uploadRooms())
 		{
-			panel.showUploadsOff();
+			forgetRank();
+			if (justDeleted)
+			{
+				panel.showStatus("Your data was deleted from the server and uploads are off.");
+			}
 			return;
 		}
+		justDeleted = false;
 		if (secret == null)
 		{
 			if (requestingInstall)
@@ -684,6 +693,78 @@ public class RankedPvmPlugin extends Plugin
 		refreshMe();
 	}
 
+	/** Uploads are off: show nothing from the server any more, in the panel, on screen or to the party. */
+	private void forgetRank()
+	{
+		stopUpdatePoll();
+		overlayTier = null;
+		overlaySr = null;
+		overlayToNext = null;
+		overlayNextTier = null;
+		overlayFloor = null;
+		breakdown = null;
+		cardUrl = null;
+		myBadge = null;
+		panel.showUploadsOff();
+	}
+
+	private void forgetInstall()
+	{
+		secret = null;
+		forgetRank();
+		executor.submit(() ->
+		{
+			try
+			{
+				getPluginDirectory().join("install.json").deleteIfExists();
+				Filepath dir = getPluginDirectory().join("pending");
+				if (dir.exists())
+				{
+					try (Stream<Filepath> st = dir.walk(1))
+					{
+						for (Filepath f : st.filter(Filepath::isFile).collect(Collectors.toList()))
+						{
+							f.deleteIfExists();
+						}
+					}
+				}
+			}
+			catch (Exception e)
+			{
+				log.warn("Ranked PvM could not remove its install file", e);
+			}
+		});
+	}
+
+	/** "Delete my data": asks first, then deletes everything this install sent and turns uploads off. */
+	private void confirmDelete()
+	{
+		String s = secret;
+		if (s == null || !config.uploadRooms())
+		{
+			return;
+		}
+		int answer = JOptionPane.showConfirmDialog(panel,
+			"Delete every room this PC has sent to the Ranked PvM server, and its Discord link?\n"
+				+ "This can't be undone. Uploads will be turned off. Files on this PC are kept.",
+			"Delete my data", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+		if (answer != JOptionPane.YES_OPTION)
+		{
+			return;
+		}
+		api.deleteMe(s, res ->
+		{
+			if (res == null)
+			{
+				panel.showStatus("Couldn't reach the server, so nothing was deleted. Try again in a few minutes.");
+				return;
+			}
+			justDeleted = true;
+			forgetInstall();
+			configManager.setConfiguration(RankedPvmConfig.GROUP, "uploadRooms", false);	// refreshState() then confirms it in the panel
+		});
+	}
+
 	private void refreshMe()
 	{
 		String s = secret;
@@ -693,12 +774,24 @@ public class RankedPvmPlugin extends Plugin
 		}
 		api.me(s, res ->
 		{
+			if (!config.uploadRooms())
+			{
+				return;		// turned off while the answer was on its way
+			}
+			if (res != null && res.has("refused"))
+			{
+				// the server no longer knows this install (its data was deleted): start fresh next time
+				forgetInstall();
+				panel.showStatus("This PC's data was deleted from the server. Press Refresh to start again.");
+				return;
+			}
 			if (res == null)
 			{
 				panel.showStatus("Can't reach the Ranked PvM server right now. Your rooms are kept on this PC and sent later.");
 				return;
 			}
 			int rooms = res.has("rooms") ? res.get("rooms").getAsInt() : 0;
+			panel.showDelete(true);
 			panel.showStatus("Uploads on. " + rooms + " room" + (rooms == 1 ? "" : "s") + " sent from this PC.");
 			// linking is for Taxpayers (report cards); anyone gets their rank, linked or not
 			boolean linked = res.has("linked") && res.get("linked").getAsBoolean();
@@ -874,6 +967,12 @@ public class RankedPvmPlugin extends Plugin
 			if (res == null)
 			{
 				executor.submit(() -> savePending(name, json));
+			}
+			else if (res.has("refused"))
+			{
+				panel.showStatus(res.get("refused").getAsInt() == 409
+					? "This room wasn't sent: this PC has already uploaded for 5 characters."
+					: "The server didn't accept this room, so it won't count toward your rank.");
 			}
 			else
 			{

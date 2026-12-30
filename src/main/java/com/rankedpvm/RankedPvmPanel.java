@@ -30,6 +30,7 @@ class RankedPvmPanel extends PluginPanel
 	private final JLabel party = label("", FontManager.getRunescapeSmallFont(), Color.WHITE);
 	final JButton newCode = new JButton("New link code");
 	final JButton openCard = new JButton("Open my report card");
+	final JButton deleteData = new JButton("Delete my data");
 	final JButton howRanks = new JButton("How ranks work");
 	private final JPanel ladderBox = new JPanel();
 	private static final String[] TIERS = {"Initiate", "Scribe", "Keeper", "Warden", "Curator", "Eye of the Archive"};
@@ -84,6 +85,11 @@ class RankedPvmPanel extends PluginPanel
 		body.add(Box.createVerticalStrut(12));
 		refresh.setAlignmentX(LEFT_ALIGNMENT);
 		body.add(refresh);
+		body.add(Box.createVerticalStrut(6));
+		deleteData.setAlignmentX(LEFT_ALIGNMENT);
+		deleteData.setToolTipText("Delete everything this PC has sent to the Ranked PvM server");
+		deleteData.setVisible(false);
+		body.add(deleteData);
 		add(body, BorderLayout.NORTH);
 		drawLadder();
 		showUploadsOff();
@@ -116,15 +122,26 @@ class RankedPvmPanel extends PluginPanel
 		{
 			status.setText(wrap("Recording your rooms on this PC. Turn on <b>Upload rooms for TFA ranks</b> in the plugin settings to see your rank here."));
 			rank.setText("");
+			rank.setIcon(null);
 			rankDetail.setText("");
 			link.setText("");
 			newCode.setVisible(false);
+			openCard.setVisible(false);
+			deleteData.setVisible(false);
+			currentTier = null;
+			drawLadder();
 		});
 	}
 
 	void showStatus(String text)
 	{
 		later(() -> status.setText(wrap(text)));
+	}
+
+	/** The delete button shows once this PC has sent something and uploads are on. */
+	void showDelete(boolean available)
+	{
+		later(() -> deleteData.setVisible(available));
 	}
 
 	void showLinkCode(String code)
