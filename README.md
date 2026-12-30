@@ -47,7 +47,8 @@ front. What should give you confidence is the checking, which you can see and re
 - **Tested in game** by the author before each release. Automated tests can't replace that.
 - **Built to RuneLite's rules.** [AGENTS.md](AGENTS.md) comes from RuneLite's [example-plugin](https://github.com/runelite/example-plugin) template: it's RuneLite's own guidance for AI coding tools, and the
   plugin follows it.
-- **Every change is logged** in [CHANGELOG.md](CHANGELOG.md), including the bugs that checking found.
+- **Every change is logged** in [CHANGELOG.md](CHANGELOG.md), including the bugs that checking found. What's coming is in
+  [ROADMAP.md](ROADMAP.md), and how the server is protected and tested is in [SECURITY.md](SECURITY.md).
 - **Open to review.** The code is here to read. Bug reports and questions are welcome in
   [Issues](https://github.com/britainjwhite-png/ranked-pvm/issues).
 
@@ -60,14 +61,15 @@ Uploads are **off by default**. Turn on *Upload rooms for TFA ranks* to send roo
 - **Never sent:** anything about other players (names, gear, positions), chat, your account details.
 - **Linking:** the panel shows a 6-letter code; typing `/link CODE` in the Taxpayers Discord ties this PC to your Discord
   account. The server keeps only a fingerprint of this PC's key.
-- **Your IP address** is seen by the server when you upload, as with any website. It is not stored or logged.
+- **Your IP address** is seen by the server when you upload, as with any website. It is never written down or logged; to limit
+  new installs, it's held in memory for an hour when it creates one. See [SECURITY.md](SECURITY.md).
 - **Party ranks** go over RuneLite's own party service, only to players in your party, and only if you turned sharing on.
 
 ### On the server
 
 - **Kept:** each install's id; a SHA-256 fingerprint of its key (never the key itself); the character name it uploads
   for (an install stays tied to its first name); the Discord account it's linked to, if you linked; and your room records.
-- **Not kept:** IP addresses. The web server and the API keep no request logs.
+- **Not kept:** IP addresses (held in memory for an hour only when one creates an install). The web server and the API keep no request logs.
 - **Checks on every upload:** the server refuses rooms it doesn't know, impossible lengths, rows of the wrong shape,
   and damage totals that don't add up to the hits listed. Each install can upload at most 60 rooms an hour.
 - **Ranks** are worked out from public raids on runelogs.com, so a raid only counts if Combat Logger logged it.

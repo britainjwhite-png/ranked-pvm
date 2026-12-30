@@ -6,6 +6,8 @@ Not yet on the Plugin Hub. Every change is in the [commit history](https://githu
 
 ### 30 December 2026
 
+- Security: attack tests on a copy of the server found that typing a Taxpayers member's name into an upload could show their clan rank. Clan ranks and report cards now need the Discord link (`/link`). Also fixed: compression bombs, malformed requests, stalled clients, install floods from one address, and a full disk. See [SECURITY.md](SECURITY.md).
+- [ROADMAP.md](ROADMAP.md) added.
 - After a raid the plugin checks every 30 seconds (from 90 seconds) until the new rank is in, instead of at 3, 6, 12 and 22 minutes.
 - New rank overlay with no box, in two styles (setting "Rank overlay style"): Badge, your emblem in a ring that fills toward the next tier with SR and tier under it, or Minimal, emblem, tier and SR on one line with a thin bar. Outlined text reads on any background. The SR change and where it came from show under it. Size is a setting, "Rank overlay size" (50-200%).
 
