@@ -17,8 +17,8 @@ Suggestions are welcome in [Issues](https://github.com/britainjwhite-png/ranked-
 ## Next
 
 - **Match history:** your recent raids, each with its SR change and what moved it, plus your average stats per room.
-- **Thrall and Death Charge upkeep:** being tested on public raids; added to uptime if it measures something damage and
-  spec use don't already.
+- **Thrall upkeep as a coaching stat** on Taxpayers report cards. Tested for the rank and left out: once spellbook choice is
+  taken out, it says nothing about raid speed, and counting it would penalise players on other spellbooks.
 - **Rank without Combat Logger:** today a raid only counts if someone in the team used Combat Logger. Once enough players
   use Ranked PvM, its own recordings could rank a raid.
 
