@@ -24,7 +24,7 @@ public interface RankedPvmConfig extends Config
 	@ConfigItem(
 		keyName = "uploadRooms",
 		name = "Upload rooms for TFA ranks",
-		description = "Send your own stats for each room to the Ranked PvM server (api.rankedpvm.com) so they count toward your TFA rank. Only your own stats are sent.",
+		description = "Send your own stats for each room to the Ranked PvM server (api.rankedpvm.com) so they count toward your TFA rank. Raids also need the Combat Logger plugin (you or a teammate). Only your own stats are sent.",
 		warning = "This feature submits your IP address to a 3rd-party server not controlled or verified by RuneLite developers",
 		position = 0
 	)

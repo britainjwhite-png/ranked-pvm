@@ -1,8 +1,12 @@
 package com.rankedpvm;
 
+import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Font;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -44,6 +48,18 @@ class RankedPvmPanel extends PluginPanel
 		new Object[]{"Warden", 1567}, new Object[]{"Curator", 1717}, new Object[]{"Eye of the Archive", 1830});
 	private String currentTier;
 	final JButton refresh = new JButton("Refresh");
+	final JButton setupGuide = new JButton("Show me how");
+	private static final Color DONE = new Color(0x5fcf8a);
+	private static final Color GOLD = new Color(232, 180, 60);
+	private final JPanel setupBox = new JPanel();
+	private final JLabel loggerStep = label("", FontManager.getRunescapeSmallFont(), Color.WHITE);
+	private final JLabel liveStep = label("", FontManager.getRunescapeSmallFont(), Color.WHITE);
+	private final JLabel uploadStep = label("", FontManager.getRunescapeSmallFont(), Color.WHITE);
+	private final JLabel rankStep = label("", FontManager.getRunescapeSmallFont(), Color.WHITE);
+	/** the setup list stays until there is a rank, and comes back if a raid wasn't ranked or uploads are off */
+	private boolean ranked;
+	private boolean unranked;
+	private boolean uploading;
 
 	RankedPvmPanel()
 	{
@@ -61,6 +77,7 @@ class RankedPvmPanel extends PluginPanel
 		body.add(Box.createVerticalStrut(4));
 		body.add(status);
 		body.add(Box.createVerticalStrut(12));
+		body.add(setupPanel());
 		body.add(rankHead);
 		body.add(rank);
 		body.add(rankDetail);
@@ -100,6 +117,83 @@ class RankedPvmPanel extends PluginPanel
 		showUploadsOff();
 	}
 
+	/** The first thing a new player sees: what has to be on before a raid can be ranked. */
+	private JPanel setupPanel()
+	{
+		setupBox.setLayout(new BoxLayout(setupBox, BoxLayout.Y_AXIS));
+		setupBox.setBackground(ColorScheme.DARKER_GRAY_COLOR);
+		setupBox.setAlignmentX(LEFT_ALIGNMENT);
+		setupBox.setBorder(BorderFactory.createCompoundBorder(
+			BorderFactory.createMatteBorder(0, 0, 12, 0, ColorScheme.DARK_GRAY_COLOR),
+			BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(GOLD), BorderFactory.createEmptyBorder(8, 8, 8, 8))));
+		setupBox.add(label("To get ranked", FontManager.getRunescapeBoldFont(), GOLD));
+		for (JLabel l : new JLabel[]{loggerStep, liveStep, uploadStep, rankStep})
+		{
+			l.setIconTextGap(6);
+			setupBox.add(Box.createVerticalStrut(6));
+			setupBox.add(l);
+		}
+		setupBox.add(Box.createVerticalStrut(8));
+		setupBox.add(label(narrow("Only one player in the raid needs Combat Logger, if you're all in the same RuneLite party."),
+			FontManager.getRunescapeSmallFont(), Color.LIGHT_GRAY));
+		setupBox.add(Box.createVerticalStrut(8));
+		setupGuide.setAlignmentX(LEFT_ALIGNMENT);
+		setupBox.add(setupGuide);
+		return setupBox;
+	}
+
+	private static void step(JLabel l, boolean done, String text)
+	{
+		l.setText("<html><body style='width:122px'>" + text.replace("<b>", "<font color='#e8b43c'>").replace("</b>", "</font>") + "</body></html>");
+		l.setForeground(done ? Color.LIGHT_GRAY : Color.WHITE);
+		l.setIcon(new ImageIcon(box(done)));
+	}
+
+	/** A small tick box, drawn here because the game font has no tick. */
+	private static BufferedImage box(boolean done)
+	{
+		BufferedImage img = new BufferedImage(12, 12, BufferedImage.TYPE_INT_ARGB);
+		Graphics2D g = img.createGraphics();
+		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+		g.setColor(done ? DONE : Color.GRAY);
+		g.drawRect(0, 0, 11, 11);
+		if (done)
+		{
+			g.setStroke(new BasicStroke(2f));
+			g.drawPolyline(new int[]{3, 5, 9}, new int[]{6, 8, 3}, 3);
+		}
+		g.dispose();
+		return img;
+	}
+
+	void showSetup(RankedPvmPlugin.Logger logger, boolean uploads)
+	{
+		later(() ->
+		{
+			uploading = uploads;
+			boolean on = logger == RankedPvmPlugin.Logger.READY || logger == RankedPvmPlugin.Logger.NOT_LIVE;
+			boolean live = logger == RankedPvmPlugin.Logger.READY;
+			step(loggerStep, on, on ? "Combat Logger is on"
+				: logger == RankedPvmPlugin.Logger.OFF ? "<b>Turn on Combat Logger</b>, a separate plugin"
+				: "<b>Install Combat Logger</b>, a separate plugin on the Plugin Hub");
+			step(liveStep, live, live ? "Live logging is on (it also needs your runelogs key)"
+				: "In its settings, tick <b>Allow Live Logging</b> and add your free runelogs key");
+			step(uploadStep, uploads, uploads ? "Uploads are on" : "In this plugin's settings, turn on <b>Upload rooms for TFA ranks</b>");
+			step(rankStep, false, "Finish a raid. Your rank shows a few minutes later");
+		});
+	}
+
+	/** The server says the last raid isn't on runelogs, so it couldn't be ranked. */
+	void showUnranked(boolean value)
+	{
+		later(() -> unranked = value);
+	}
+
+	private static String narrow(String text)
+	{
+		return "<html><body style='width:140px'>" + text + "</body></html>";
+	}
+
 	private static JLabel label(String text, Font font, Color color)
 	{
 		JLabel l = new JLabel(text);
@@ -128,6 +222,7 @@ class RankedPvmPanel extends PluginPanel
 		linkHead.setVisible(d);
 		link.setVisible(d);
 		linkGap.setVisible(d);
+		setupBox.setVisible(!ranked || unranked || !uploading);
 	}
 
 	private static String wrap(String text)
@@ -139,7 +234,7 @@ class RankedPvmPanel extends PluginPanel
 	{
 		later(() ->
 		{
-			status.setText(wrap("Recording your rooms on this PC. Turn on <b>Upload rooms for TFA ranks</b> in the plugin settings to see your rank here."));
+			status.setText(wrap("Recording your rooms on this PC. Ranks are off."));
 			rank.setText("");
 			rank.setIcon(null);
 			rankDetail.setText("");
@@ -148,6 +243,7 @@ class RankedPvmPanel extends PluginPanel
 			openCard.setVisible(false);
 			deleteData.setVisible(false);
 			currentTier = null;
+			unranked = false;
 			drawLadder();
 		});
 	}
@@ -186,11 +282,12 @@ class RankedPvmPanel extends PluginPanel
 	{
 		later(() ->
 		{
+			ranked = sr != null;
 			if (sr == null)
 			{
 				rank.setText("Not ranked yet");
 				rank.setIcon(null);
-				rankDetail.setText(wrap("Your rank appears after your first raids that are on runelogs (Combat Logger: you or a teammate). Ranks update hourly."));
+				rankDetail.setText(wrap("Follow the steps above, then raid. Your rank shows a few minutes after."));
 				return;
 			}
 			String delta = change == null || change == 0 ? "" : (change > 0 ? " (+" + change + ")" : " (" + change + ")");

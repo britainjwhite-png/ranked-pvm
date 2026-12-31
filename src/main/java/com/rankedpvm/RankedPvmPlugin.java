@@ -51,9 +51,11 @@ import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.events.VarbitChanged;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.VarPlayerID;
+import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.events.ConfigChanged;
 import net.runelite.client.events.PartyChanged;
+import net.runelite.client.events.PluginChanged;
 import net.runelite.client.party.PartyMember;
 import net.runelite.client.party.PartyService;
 import net.runelite.client.party.WSClient;
@@ -68,6 +70,7 @@ import okhttp3.OkHttpClient;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
+import net.runelite.client.plugins.PluginManager;
 import net.runelite.client.util.Filepath;
 import net.runelite.client.util.Text;
 
@@ -80,7 +83,7 @@ import net.runelite.client.util.Text;
 @Slf4j
 @PluginDescriptor(
 	name = "Ranked PvM",
-	description = "TFA ranks from your own room stats. Uploading is off until you turn it on",
+	description = "TFA skill ranks. Needs the Combat Logger plugin too (you or a teammate)",
 	tags = {"tfa", "raid", "stats", "rank"},
 	internalName = "ranked-pvm"
 )
@@ -122,10 +125,28 @@ public class RankedPvmPlugin extends Plugin
 	@Inject
 	private ConfigManager configManager;
 
+	@Inject
+	private PluginManager pluginManager;
+
+	@Inject
+	private ClientThread clientThread;
+
 	private ScheduledFuture<?> refreshTask;
 	private final List<ScheduledFuture<?>> checkBacks = new java.util.concurrent.CopyOnWriteArrayList<>();
 	private volatile ScheduledFuture<?> updatePoll;
 	private static final String RANKS_PAGE = "https://rankedpvm.com/ranks/";
+	private static final String SETUP_PAGE = "https://rankedpvm.com/setup/";
+
+	/** Ranks come from raids on runelogs, which the separate Combat Logger plugin sends there. */
+	enum Logger
+	{
+		MISSING, OFF, NOT_LIVE, READY
+	}
+
+	private static final long REMIND_EVERY_MS = 60L * 60 * 1000;
+	private volatile long remindedAt;
+	/** true from uploading an Ocellus kill until the server says whether that raid was ranked */
+	private volatile boolean waitingForRank;
 
 	/** where the last SR change came from, shown under the rank by RankedPvmOverlay */
 	static class Breakdown
@@ -220,6 +241,7 @@ public class RankedPvmPlugin extends Plugin
 			}
 		});
 		panel.deleteData.addActionListener(e -> confirmDelete());
+		panel.setupGuide.addActionListener(e -> LinkBrowser.browse(SETUP_PAGE));
 		panel.howRanks.addActionListener(e -> LinkBrowser.browse(RANKS_PAGE));
 		wsClient.registerMessage(RankShareMessage.class);
 		overlayManager.add(overlay);
@@ -238,6 +260,7 @@ public class RankedPvmPlugin extends Plugin
 			.panel(panel)
 			.build();
 		clientToolbar.addNavigation(navButton);
+		updateSetup();
 		updatePartyPanel();
 		executor.submit(() ->
 		{
@@ -266,6 +289,9 @@ public class RankedPvmPlugin extends Plugin
 		finish(false);
 		finishedRegion = -1;
 		lastSpecEnergy = -1;
+		lastRegion = -1;
+		remindedAt = 0;
+		waitingForRank = false;
 	}
 
 	@Subscribe
@@ -284,7 +310,12 @@ public class RankedPvmPlugin extends Plugin
 		WorldPoint world = WorldPoint.fromLocalInstance(client, local);
 		int region = world == null ? -1 : world.getRegionID();
 		String room = TfaRooms.BY_REGION.get(region);
+		boolean wasInRaid = isInRaid();
 		lastRegion = region;
+		if (!wasInRaid && isInRaid())
+		{
+			remindAboutLogger();
+		}
 		int t = client.getTickCount();
 
 		if (current != null && current.region != region)
@@ -477,6 +508,10 @@ public class RankedPvmPlugin extends Plugin
 		if (config.uploadRooms())
 		{
 			upload(pendingName, json);
+			if (completed && "Ocellus".equals(r.room))
+			{
+				waitingForRank = true;
+			}
 		}
 		if (!config.saveRooms())
 		{
@@ -508,12 +543,68 @@ public class RankedPvmPlugin extends Plugin
 	{
 		if (RankedPvmConfig.GROUP.equals(event.getGroup()) && "uploadRooms".equals(event.getKey()))
 		{
+			updateSetup();
 			executor.submit(this::refreshState);
+		}
+		if (LOGGER_GROUP.equals(event.getGroup()) && LOGGER_LIVE.equals(event.getKey()))
+		{
+			updateSetup();
 		}
 		if (RankedPvmConfig.GROUP.equals(event.getGroup()) && "shareRank".equals(event.getKey()))
 		{
 			shareMyRank();
 		}
+	}
+
+	// ---- setup: ranks need the separate Combat Logger plugin ----
+
+	private static final String LOGGER_NAME = "Combat Logger";
+	private static final String LOGGER_GROUP = "combatlogger";
+	private static final String LOGGER_LIVE = "allowLiveLogging";
+
+	@Subscribe
+	public void onPluginChanged(PluginChanged event)
+	{
+		if (LOGGER_NAME.equals(event.getPlugin().getName()))
+		{
+			updateSetup();
+		}
+	}
+
+	/** Only looks at whether Combat Logger is on and its "Allow Live Logging" switch; never at its access key. */
+	private Logger logger()
+	{
+		for (Plugin p : pluginManager.getPlugins())
+		{
+			if (LOGGER_NAME.equals(p.getName()))
+			{
+				return !pluginManager.isPluginActive(p) ? Logger.OFF
+					: "true".equals(configManager.getConfiguration(LOGGER_GROUP, LOGGER_LIVE)) ? Logger.READY : Logger.NOT_LIVE;
+			}
+		}
+		return Logger.MISSING;
+	}
+
+	private void updateSetup()
+	{
+		panel.showSetup(logger(), config.uploadRooms());
+	}
+
+	/** Walking into the raid with uploads on but no working Combat Logger: say so while it can still be fixed. */
+	private void remindAboutLogger()
+	{
+		long now = System.currentTimeMillis();
+		if (!config.uploadRooms() || now - remindedAt < REMIND_EVERY_MS || logger() == Logger.READY)
+		{
+			return;
+		}
+		remindedAt = now;
+		chat("Combat Logger isn't set up, so this raid only ranks if a teammate logs it. See the Ranked PvM side panel.");
+	}
+
+	private void chat(String text)
+	{
+		clientThread.invoke(() -> client.addChatMessage(ChatMessageType.GAMEMESSAGE, "", "Ranked PvM: " + text, null));
 	}
 
 	/** True inside The Fractured Archive (its rooms and the way between them), for "Show overlay in the raid". */
@@ -812,9 +903,19 @@ public class RankedPvmPlugin extends Plugin
 				stopUpdatePoll();
 			}
 			JsonElement lr = res.get("last_raid_ranked");
-			if (lr != null && !lr.isJsonNull() && !lr.getAsBoolean())
+			boolean unranked = lr != null && !lr.isJsonNull() && !lr.getAsBoolean();
+			panel.showUnranked(unranked);
+			if (unranked)
 			{
-				panel.showStatus("Your last raid wasn't ranked yet: ranks need Combat Logger (you or a teammate). " + rooms + " room" + (rooms == 1 ? "" : "s") + " sent from this PC.");
+				panel.showStatus("Your last raid wasn't ranked. No one's Combat Logger covered the whole raid. " + rooms + " room" + (rooms == 1 ? "" : "s") + " sent from this PC.");
+				if (waitingForRank)
+				{
+					chat("Your last raid wasn't ranked: no one's Combat Logger covered the whole raid. See the side panel to set it up.");
+				}
+			}
+			if (lr != null && !lr.isJsonNull())
+			{
+				waitingForRank = false;
 			}
 			JsonElement rk = res.get("rank");
 			if (rk != null && rk.isJsonObject())

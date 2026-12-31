@@ -8,6 +8,10 @@ After each room, Ranked PvM records **your own** stats (damage, specs used, dama
 shows them in a side panel, along with your TFA rank: tier, SR, the change from your last raid and the SR to your next
 tier. Ranks are worked out on the Ranked PvM server and update a few minutes after each raid. See [how TFA ranks work](https://rankedpvm.com/ranks/).
 
+> **You need two plugins: Ranked PvM and [Combat Logger](https://runelite.net/plugin-hub/show/combat-logger).** A raid is ranked when you
+> or a teammate in your RuneLite party logged all of it to runelogs with Combat Logger. The side panel has a checklist, and the
+> [setup guide](https://rankedpvm.com/setup/) shows every click.
+
 ## Who gets what
 
 | | Anyone with the plugin | Taxpayers clan members |
@@ -16,9 +20,6 @@ tier. Ranks are worked out on the Ranked PvM server and update a few minutes aft
 | Rank overlay and party ranks | yes | yes |
 | Nightly report cards, full breakdowns and tips to improve | | yes |
 | Clan ranks board | | yes |
-
-**Ranks need Combat Logger.** A raid counts toward your rank when you or a teammate uploaded it to runelogs with the
-Combat Logger plugin. If nobody in the team did, the panel tells you that raid wasn't ranked.
 
 Nothing is shown during a fight. The plugin only records and shows results after a room ends.
 
@@ -63,6 +64,8 @@ Uploads are **off by default**. Turn on *Upload rooms for TFA ranks* to send roo
   account. The server keeps only a fingerprint of this PC's key.
 - **Your IP address** is seen by the server when you upload, as with any website. It is never written down or logged; to limit
   new installs, it's held in memory for an hour when it creates one. See [SECURITY.md](SECURITY.md).
+- **Combat Logger:** to tick off the setup checklist, the plugin looks at whether Combat Logger is on and whether its *Allow Live
+  Logging* switch is ticked. It never reads your runelogs key, and this never leaves your PC.
 - **Party ranks** go over RuneLite's own party service, only to players in your party, and only if you turned sharing on.
 
 ### On the server

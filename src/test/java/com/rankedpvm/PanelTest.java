@@ -7,7 +7,10 @@ import static org.junit.Assert.assertTrue;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.image.BufferedImage;
+import java.io.File;
 import java.util.Arrays;
+import javax.imageio.ImageIO;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
@@ -62,7 +65,7 @@ public class PanelTest
 		settle();
 		String off = visible(p);
 		assertFalse(off, off.contains("1748 SR") || off.contains("&lt; you") || off.contains("[Open my report card]") || off.contains("[Delete my data]"));
-		assertTrue(off.contains("Upload rooms for TFA ranks") && off.contains("Curator"));		// the tier list itself stays
+		assertTrue(off.contains("Ranks are off") && off.contains("Curator"));		// the tier list itself stays
 		assertTrue(noRankIcon(p));
 		assertFalse("empty headings", off.contains("YOUR TFA RANK") || off.contains("DISCORD"));
 		assertTrue(on.contains("YOUR TFA RANK"));
@@ -78,6 +81,79 @@ public class PanelTest
 		return Arrays.stream(c.getComponents()).noneMatch(x ->
 			x instanceof JLabel && ((JLabel) x).getText().isEmpty() && ((JLabel) x).getIcon() != null
 				|| x instanceof Container && !noRankIcon((Container) x));
+	}
+
+	private static void picture(RankedPvmPanel p, String name) throws Exception
+	{
+		SwingUtilities.invokeAndWait(() ->
+		{
+			p.setSize(225, 640);
+			layout(p);
+			BufferedImage img = new BufferedImage(225, 640, BufferedImage.TYPE_INT_RGB);
+			p.paint(img.getGraphics());
+			try
+			{
+				ImageIO.write(img, "png", new File("build/panel-" + name + ".png"));
+			}
+			catch (Exception e)
+			{
+				throw new RuntimeException(e);
+			}
+		});
+	}
+
+	private static void layout(Container c)
+	{
+		c.doLayout();
+		for (Component x : c.getComponents())
+		{
+			if (x instanceof Container)
+			{
+				layout((Container) x);
+			}
+		}
+	}
+
+	@Test
+	public void aNewPlayerIsToldAboutCombatLoggerFirst() throws Exception
+	{
+		RankedPvmPanel p = new RankedPvmPanel();
+		p.showParty(Arrays.asList(), false);
+		p.showSetup(RankedPvmPlugin.Logger.MISSING, false);
+		settle();
+		String t = visible(p);
+		assertTrue(t, t.contains("Install Combat Logger") && t.contains("Allow Live Logging") && t.contains("Upload rooms for TFA ranks") && t.contains("[Show me how]"));
+		assertTrue(t.indexOf("Install Combat Logger") < t.indexOf("PARTY"));
+		picture(p, "new");
+
+		p.showSetup(RankedPvmPlugin.Logger.OFF, false);
+		settle();
+		assertTrue(visible(p).contains("Turn on Combat Logger"));
+		p.showSetup(RankedPvmPlugin.Logger.NOT_LIVE, true);
+		settle();
+		assertTrue(visible(p).contains("Combat Logger is on") && visible(p).contains("Allow Live Logging") && visible(p).contains("Uploads are on"));
+		p.showSetup(RankedPvmPlugin.Logger.READY, true);
+		p.showStatus("Uploads on. 0 rooms sent from this PC.");
+		p.showRank(null, null, null, null, null, null, null, null, null);
+		settle();
+		assertTrue(visible(p).contains("Live logging is on"));
+		picture(p, "ready");
+	}
+
+	@Test
+	public void theSetupListGoesOnceRankedAndComesBackIfARaidWasNotRanked() throws Exception
+	{
+		RankedPvmPanel p = new RankedPvmPanel();
+		p.showSetup(RankedPvmPlugin.Logger.READY, true);
+		p.showRank("Curator", 1723, 5, "ranked", "damage", "switch speed", 33, "Eye of the Archive", 107);
+		settle();
+		assertFalse(visible(p).contains("To get ranked"));
+		p.showUnranked(true);
+		settle();
+		assertTrue(visible(p).contains("To get ranked"));
+		p.showUnranked(false);
+		settle();
+		assertFalse(visible(p).contains("To get ranked"));
 	}
 
 	@Test
