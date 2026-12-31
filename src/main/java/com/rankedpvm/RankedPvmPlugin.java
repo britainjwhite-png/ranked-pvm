@@ -136,6 +136,7 @@ public class RankedPvmPlugin extends Plugin
 	private volatile ScheduledFuture<?> updatePoll;
 	private static final String RANKS_PAGE = "https://rankedpvm.com/ranks/";
 	private static final String SETUP_PAGE = "https://rankedpvm.com/setup/";
+	private static final String HELP_PAGE = "https://rankedpvm.com/help/";
 
 	/** Ranks come from raids on runelogs, which the separate Combat Logger plugin sends there. */
 	enum Logger
@@ -147,6 +148,15 @@ public class RankedPvmPlugin extends Plugin
 	private volatile long remindedAt;
 	/** true from uploading an Ocellus kill until the server says whether that raid was ranked */
 	private volatile boolean waitingForRank;
+	/** the logged-in character, read on the client thread */
+	private volatile String myName;
+	/** uploads are on but the server doesn't know a character for this PC yet */
+	private volatile boolean needsHello;
+	private volatile RankCard.Info cardInfo;
+
+	/** raids done and needed before a tier shows, or null once it does */
+	@Getter
+	private volatile int[] overlayPlacement;
 
 	/** where the last SR change came from, shown under the rank by RankedPvmOverlay */
 	static class Breakdown
@@ -241,6 +251,8 @@ public class RankedPvmPlugin extends Plugin
 			}
 		});
 		panel.deleteData.addActionListener(e -> confirmDelete());
+		panel.help.addActionListener(e -> LinkBrowser.browse(HELP_PAGE));
+		panel.copyCard.addActionListener(e -> copyCard());
 		panel.setupGuide.addActionListener(e -> LinkBrowser.browse(SETUP_PAGE));
 		panel.howRanks.addActionListener(e -> LinkBrowser.browse(RANKS_PAGE));
 		wsClient.registerMessage(RankShareMessage.class);
@@ -301,6 +313,14 @@ public class RankedPvmPlugin extends Plugin
 		if (me == null)
 		{
 			return;
+		}
+		if (me.getName() != null && !me.getName().equals(myName))
+		{
+			myName = me.getName();
+		}
+		if (needsHello && myName != null)
+		{
+			sayHello();
 		}
 		LocalPoint local = me.getLocalLocation();
 		if (local == null)
@@ -776,7 +796,6 @@ public class RankedPvmPlugin extends Plugin
 				}
 				secret = res.get("secret").getAsString();
 				executor.submit(() -> saveInstall(res));
-				panel.showLinkCode(res.get("link_code").getAsString());
 				refreshMe();
 			});
 			return;
@@ -790,6 +809,9 @@ public class RankedPvmPlugin extends Plugin
 		stopUpdatePoll();
 		overlayTier = null;
 		overlaySr = null;
+		overlayPlacement = null;
+		cardInfo = null;
+		needsHello = false;
 		overlayToNext = null;
 		overlayNextTier = null;
 		overlayFloor = null;
@@ -892,9 +914,14 @@ public class RankedPvmPlugin extends Plugin
 			}
 			else
 			{
-				requestLinkCode();
+				panel.showLinkOffer();
 			}
-			if (res.has("rank_updating") && res.get("rank_updating").getAsBoolean())
+			needsHello = !res.has("rsn") || res.get("rsn").isJsonNull();
+			if (res.has("looking_up") && res.get("looking_up").getAsBoolean())
+			{
+				panel.showStatus("Looking for your past raids on runelogs...");
+			}
+			else if (res.has("rank_updating") && res.get("rank_updating").getAsBoolean())
 			{
 				panel.showStatus("Raid done. Rank updating, usually a few minutes...");
 			}
@@ -904,13 +931,14 @@ public class RankedPvmPlugin extends Plugin
 			}
 			JsonElement lr = res.get("last_raid_ranked");
 			boolean unranked = lr != null && !lr.isJsonNull() && !lr.getAsBoolean();
-			panel.showUnranked(unranked);
+			panel.showUnranked(unranked && !"practice".equals(str(res, "last_raid_why")));
 			if (unranked)
 			{
-				panel.showStatus("Your last raid wasn't ranked. No one's Combat Logger covered the whole raid. " + rooms + " room" + (rooms == 1 ? "" : "s") + " sent from this PC.");
+				String reason = whyNot(str(res, "last_raid_why"));
+				panel.showStatus(reason);
 				if (waitingForRank)
 				{
-					chat("Your last raid wasn't ranked: no one's Combat Logger covered the whole raid. See the side panel to set it up.");
+					chat(reason);
 				}
 			}
 			if (lr != null && !lr.isJsonNull())
@@ -921,6 +949,9 @@ public class RankedPvmPlugin extends Plugin
 			if (rk != null && rk.isJsonObject())
 			{
 				JsonObject o = rk.getAsJsonObject();
+				int[] placement = placementOf(o.get("placement"));
+				panel.showPlacement(placement, str(o, "predicted_tier"));
+				panel.showRecent(recentFrom(o.get("recent"), placement != null));
 				panel.showRank(str(o, "tier"), num(o, "sr"), num(o, "sr_change"), str(o, "status"), str(o, "best"), str(o, "work_on"), num(o, "raids"),
 					str(o, "next_tier"), num(o, "sr_to_next"));
 				Integer sr = num(o, "sr");
@@ -928,9 +959,17 @@ public class RankedPvmPlugin extends Plugin
 				Integer toNext = num(o, "sr_to_next");
 				overlayTier = sr == null ? null : str(o, "tier");
 				overlaySr = sr;
+				overlayPlacement = sr == null ? null : placement;
+				String name = str(o, "name");
+				cardInfo = sr == null || overlayTier == null ? null
+					: new RankCard.Info(name == null ? myName : name, overlayTier, sr, change, str(o, "next_tier"), toNext, str(o, "best"), num(o, "raids"));
+				panel.showCopy(cardInfo != null);
 				overlayToNext = toNext;
 				overlayNextTier = str(o, "next_tier");
-				noteRaid(str(o, "raid"), change, o.get("why"));
+				if (placement == null)
+				{
+					noteRaid(str(o, "raid"), change, o.get("why"));
+				}
 				List<Object[]> ladder = ladderFrom(res.get("ladder"));
 				overlayFloor = floorOf(ladder, str(o, "tier"));
 				panel.showLadder(ladder, sr == null ? null : str(o, "tier"));
@@ -942,9 +981,94 @@ public class RankedPvmPlugin extends Plugin
 			}
 			else
 			{
+				cardInfo = null;
+				overlayPlacement = null;
+				panel.showCopy(false);
+				panel.showPlacement(null, null);
+				panel.showRecent(null);
 				panel.showRank(null, null, null, null, null, null, null, null, null);
 			}
 		});
+	}
+
+	/** Tells the server which character this is (once), so raids already on runelogs are rated without waiting for the next one. */
+	private void sayHello()
+	{
+		String s = secret;
+		String name = myName;
+		if (s == null || name == null || !config.uploadRooms())
+		{
+			return;
+		}
+		needsHello = false;
+		api.hello(s, name, res ->
+		{
+			if (res != null && res.has("looking_up") && res.get("looking_up").getAsBoolean())
+			{
+				panel.showStatus("Looking for your past raids on runelogs...");
+				stopUpdatePoll();
+				updatePoll = executor.scheduleAtFixedRate(this::refreshMe, 30, 30, TimeUnit.SECONDS);
+				checkBacks.add(executor.schedule(this::stopUpdatePoll, 15, TimeUnit.MINUTES));
+			}
+		});
+	}
+
+	static String whyNot(String why)
+	{
+		if ("practice".equals(why))
+		{
+			return "That was practice mode, so it didn't count. Your rank is unchanged.";
+		}
+		if ("late".equals(why))
+		{
+			return "Your last raid wasn't ranked: its log doesn't start at the Archive Guardian.";
+		}
+		if ("partial".equals(why))
+		{
+			return "Your last raid wasn't ranked: part of it is missing from the log.";
+		}
+		return "Your last raid wasn't ranked: no one's Combat Logger sent it to runelogs.";
+	}
+
+	static int[] placementOf(JsonElement el)
+	{
+		if (el == null || !el.isJsonObject())
+		{
+			return null;
+		}
+		JsonObject o = el.getAsJsonObject();
+		return new int[]{o.get("done").getAsInt(), o.get("need").getAsInt()};
+	}
+
+	/** Last raids, newest first: {"31 Dec, 1:00 PM", "1723", "+5"}. During placement the numbers stay hidden, like the tier. */
+	static List<String[]> recentFrom(JsonElement el, boolean placing)
+	{
+		if (el == null || !el.isJsonArray() || placing)
+		{
+			return null;
+		}
+		List<String[]> out = new ArrayList<>();
+		java.time.format.DateTimeFormatter f = java.time.format.DateTimeFormatter.ofPattern("d MMM, h:mm a", java.util.Locale.ENGLISH);
+		for (JsonElement row : el.getAsJsonArray())
+		{
+			JsonObject o = row.getAsJsonObject();
+			Integer c = num(o, "change");
+			out.add(new String[]{
+				java.time.Instant.parse(str(o, "start")).atZone(java.time.ZoneId.systemDefault()).format(f),
+				String.valueOf(num(o, "sr")),
+				c == null ? "" : (c > 0 ? "+" : "") + c});
+		}
+		return out;
+	}
+
+	/** Puts a picture of your rank on the clipboard, ready to paste into Discord. Nothing is sent anywhere. */
+	private void copyCard()
+	{
+		RankCard.Info info = cardInfo;
+		if (info != null)
+		{
+			panel.showCopied(RankCard.copy(info));
+		}
 	}
 
 	/** A new raid in the rank since last time: build the SR breakdown for the overlay (not on the very first look). */

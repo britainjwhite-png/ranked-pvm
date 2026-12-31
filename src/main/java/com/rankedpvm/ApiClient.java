@@ -49,6 +49,14 @@ class ApiClient
 		send(auth(secret).url(BASE + "/v1/me").get().build(), done);
 	}
 
+	/** Says which character this is, so raids already on runelogs can be rated before the next one. */
+	void hello(String secret, String rsn, Consumer<JsonObject> done)
+	{
+		JsonObject o = new JsonObject();
+		o.addProperty("rsn", rsn);
+		send(auth(secret).url(BASE + "/v1/hello").post(RequestBody.create(JSON, gson.toJson(o))).build(), done);
+	}
+
 	/** Deletes everything this install has sent. */
 	void deleteMe(String secret, Consumer<JsonObject> done)
 	{

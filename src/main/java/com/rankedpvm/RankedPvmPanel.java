@@ -31,13 +31,13 @@ class RankedPvmPanel extends PluginPanel
 	private final JLabel rankDetail = label("", FontManager.getRunescapeSmallFont(), Color.WHITE);
 	/** headings (and the gap under them) that only show while there is something below them */
 	private final JLabel rankHead = section("Your TFA rank");
-	private final JLabel linkHead = section("Discord");
+	private final JLabel linkHead = section("Taxpayers clan");
 	private final java.awt.Component rankGap = Box.createVerticalStrut(12);
 	private final java.awt.Component linkGap = Box.createVerticalStrut(12);
 	private final JLabel link = label("", FontManager.getRunescapeSmallFont(), Color.WHITE);
 	private final JLabel lastRoom = label("No room recorded yet this session.", FontManager.getRunescapeSmallFont(), Color.LIGHT_GRAY);
 	private final JLabel party = label("", FontManager.getRunescapeSmallFont(), Color.WHITE);
-	final JButton newCode = new JButton("New link code");
+	final JButton newCode = new JButton("Get my link code");
 	final JButton openCard = new JButton("Open my report card");
 	final JButton deleteData = new JButton("Delete my data");
 	final JButton howRanks = new JButton("How ranks work");
@@ -49,6 +49,13 @@ class RankedPvmPanel extends PluginPanel
 	private String currentTier;
 	final JButton refresh = new JButton("Refresh");
 	final JButton setupGuide = new JButton("Show me how");
+	final JButton help = new JButton("Help");
+	final JButton copyCard = new JButton("Copy my rank card");
+	private int[] placement;
+	private String heading;
+	private final JLabel recentHead = section("Recent raids");
+	private final JPanel recentBox = new JPanel();
+	private final java.awt.Component recentGap = Box.createVerticalStrut(12);
 	private static final Color DONE = new Color(0x5fcf8a);
 	private static final Color GOLD = new Color(232, 180, 60);
 	private final JPanel setupBox = new JPanel();
@@ -88,7 +95,18 @@ class RankedPvmPanel extends PluginPanel
 		openCard.setAlignmentX(LEFT_ALIGNMENT);
 		openCard.setVisible(false);
 		body.add(openCard);
+		copyCard.setAlignmentX(LEFT_ALIGNMENT);
+		copyCard.setToolTipText("Copies a picture of your rank. Paste it in Discord with Ctrl+V");
+		copyCard.setVisible(false);
+		body.add(Box.createVerticalStrut(4));
+		body.add(copyCard);
 		body.add(rankGap);
+		body.add(recentHead);
+		recentBox.setLayout(new java.awt.GridLayout(0, 3, 6, 2));
+		recentBox.setBackground(ColorScheme.DARK_GRAY_COLOR);
+		recentBox.setAlignmentX(LEFT_ALIGNMENT);
+		body.add(recentBox);
+		body.add(recentGap);
 		body.add(section("Ranks"));
 		ladderBox.setLayout(new BoxLayout(ladderBox, BoxLayout.Y_AXIS));
 		ladderBox.setBackground(ColorScheme.DARK_GRAY_COLOR);
@@ -111,6 +129,10 @@ class RankedPvmPanel extends PluginPanel
 		body.add(linkGap);
 		refresh.setAlignmentX(LEFT_ALIGNMENT);
 		body.add(refresh);
+		body.add(Box.createVerticalStrut(6));
+		help.setAlignmentX(LEFT_ALIGNMENT);
+		help.setToolTipText("Common problems, and how to report one");
+		body.add(help);
 		body.add(Box.createVerticalStrut(6));
 		deleteData.setAlignmentX(LEFT_ALIGNMENT);
 		deleteData.setToolTipText("Delete everything this PC has sent to the Ranked PvM server");
@@ -228,6 +250,10 @@ class RankedPvmPanel extends PluginPanel
 		linkHead.setVisible(d);
 		link.setVisible(d);
 		linkGap.setVisible(d);
+		boolean h = recentBox.getComponentCount() > 0;
+		recentHead.setVisible(h);
+		recentBox.setVisible(h);
+		recentGap.setVisible(h);
 		boolean list = !ranked || unranked || !uploading;
 		setupBox.setVisible(list);
 		loggerNote.setVisible(!list && !loggerNote.getText().isEmpty());
@@ -249,6 +275,9 @@ class RankedPvmPanel extends PluginPanel
 			link.setText("");
 			newCode.setVisible(false);
 			openCard.setVisible(false);
+			copyCard.setVisible(false);
+			recentBox.removeAll();
+			placement = null;
 			deleteData.setVisible(false);
 			currentTier = null;
 			unranked = false;
@@ -271,8 +300,63 @@ class RankedPvmPanel extends PluginPanel
 	{
 		later(() ->
 		{
-			link.setText(wrap("Taxpayers members: type <b>/link " + code + "</b> in the clan Discord to see your rank and report cards here. The code lasts 15 minutes."));
+			link.setText(wrap("Type <b>/link " + code + "</b> in the Taxpayers Discord within 15 minutes, then press Refresh. That signs you up for report cards and the ranks board."));
+			newCode.setText("New code");
 			newCode.setVisible(true);
+		});
+	}
+
+	/** Not linked: a small offer for clan members, no code until they ask for one. Keeps a code that is already showing. */
+	void showLinkOffer()
+	{
+		later(() ->
+		{
+			if (!link.getText().contains("/link "))
+			{
+				link.setText(wrap("In the clan? Link your Discord for report cards. Everyone else can skip this."));
+				newCode.setVisible(true);
+			}
+		});
+	}
+
+	void showPlacement(int[] done, String predicted)
+	{
+		later(() ->
+		{
+			placement = done;
+			heading = predicted;
+		});
+	}
+
+	void showCopy(boolean available)
+	{
+		later(() -> copyCard.setVisible(available));
+	}
+
+	void showCopied(boolean ok)
+	{
+		later(() -> copyCard.setText(ok ? "Copied! Paste it in Discord" : "Couldn't copy it"));
+		javax.swing.Timer t = new javax.swing.Timer(4000, e -> copyCard.setText("Copy my rank card"));
+		t.setRepeats(false);
+		t.start();
+	}
+
+	/** rows of {when, SR, change}, newest first; null or empty hides the section */
+	void showRecent(java.util.List<String[]> rows)
+	{
+		later(() ->
+		{
+			recentBox.removeAll();
+			if (rows != null)
+			{
+				for (String[] r : rows)
+				{
+					recentBox.add(label(r[0].substring(0, r[0].indexOf(',')), FontManager.getRunescapeSmallFont(), Color.LIGHT_GRAY));
+					recentBox.add(label(r[1] + " SR", FontManager.getRunescapeSmallFont(), Color.WHITE));
+					recentBox.add(label(r[2], FontManager.getRunescapeSmallFont(), r[2].startsWith("-") ? new Color(0xef7a6b) : DONE));
+				}
+			}
+			recentBox.revalidate();
 		});
 	}
 
@@ -298,6 +382,16 @@ class RankedPvmPanel extends PluginPanel
 				rankDetail.setText(wrap("Follow the steps above, then raid. Your rank shows a few minutes after."));
 				return;
 			}
+			if (placement != null)
+			{
+				rank.setText("Placement: " + placement[0] + " of " + placement[1] + " raids");
+				rank.setIcon(null);
+				int left = placement[1] - placement[0];
+				rankDetail.setText(wrap("Your tier shows after " + left + " more raid" + (left == 1 ? "" : "s") + "."
+					+ (heading == null ? "" : "<br>Heading for <b>" + heading + "</b>")
+					+ (best == null ? "" : "<br>Best skill: " + best) + (workOn == null ? "" : "<br>Work on: " + workOn)));
+				return;
+			}
 			String delta = change == null || change == 0 ? "" : (change > 0 ? " (+" + change + ")" : " (" + change + ")");
 			rank.setText((tier == null ? "" : tier + " · ") + sr + " SR" + delta);
 			int t = java.util.Arrays.asList("Initiate", "Scribe", "Keeper", "Warden", "Curator", "Eye of the Archive").indexOf(tier);
@@ -315,10 +409,6 @@ class RankedPvmPanel extends PluginPanel
 			else if (sr != null && tier != null && nextTier == null && srToNext == null && "Eye of the Archive".equals(tier))
 			{
 				sb.append("Top tier<br>");
-			}
-			if ("provisional".equals(status))
-			{
-				sb.append("Placement raids still to go.<br>");
 			}
 			if (best != null)
 			{

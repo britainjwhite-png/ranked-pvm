@@ -67,7 +67,8 @@ class RankedPvmOverlay extends Overlay
 	{
 		String tier = plugin.getOverlayTier();
 		Integer sr = plugin.getOverlaySr();
-		if (!config.showOverlay() || tier == null || sr == null || (!config.overlayInRaids() && plugin.isInRaid()))
+		int[] placing = tier == null ? plugin.getOverlayPlacement() : null;
+		if (!config.showOverlay() || (tier == null && placing == null) || sr == null || (!config.overlayInRaids() && plugin.isInRaid()))
 		{
 			return null;
 		}
@@ -91,15 +92,23 @@ class RankedPvmOverlay extends Overlay
 		String toNextText = toNext == null || next == null ? "Top tier"
 			: toNext + " to " + ("Eye of the Archive".equals(next) ? "the Eye" : next);
 		BufferedImage emblem = ti < 0 ? null : emblems.get(tier);
-		RankedPvmPlugin.Breakdown b = activeBreakdown();
+		RankedPvmPlugin.Breakdown b = placing == null ? activeBreakdown() : null;
+		if (placing != null)
+		{
+			// no tier yet: the ring fills one raid at a time, and no SR is shown until it has settled
+			progress = Math.min(1f, placing[0] / (float) Math.max(1, placing[1]));
+			return config.cardStyle() == RankedPvmConfig.RankStyle.MINIMAL
+				? minimal(g, scale, ts, "Placement", placing[0] + " of " + placing[1], INK, MUTED, progress, "Your tier shows after " + placing[1] + " raids", null, null)
+				: badge(g, scale, ts, "Placement", placing[0] + "/" + placing[1], INK, progress, null, null);
+		}
 
 		return config.cardStyle() == RankedPvmConfig.RankStyle.MINIMAL
-			? minimal(g, scale, ts, tier, sr, hi, tc, progress, toNextText, emblem, b)
-			: badge(g, scale, ts, tier, sr, hi, progress, emblem, b);
+			? minimal(g, scale, ts, tier, sr + " SR", hi, tc, progress, toNextText, emblem, b)
+			: badge(g, scale, ts, tier, String.valueOf(sr), hi, progress, emblem, b);
 	}
 
 	/** Emblem in a progress ring, SR and tier under it. */
-	private Dimension badge(Graphics2D g, float k, int ts, String tier, int sr, Color hi, float progress, BufferedImage emblem,
+	private Dimension badge(Graphics2D g, float k, int ts, String tier, String sr, Color hi, float progress, BufferedImage emblem,
 		RankedPvmPlugin.Breakdown b)
 	{
 		Font small = font(k < 0.75f ? FontManager.getRunescapeSmallFont() : FontManager.getRunescapeFont(), ts);   // same as RuneLite's own overlays
@@ -131,9 +140,16 @@ class RankedPvmOverlay extends Overlay
 		}
 		int y = Math.round(cy + ring / 2 + 2 * k) + 16 * ts;
 		g.setFont(bold);
-		centered(g, String.valueOf(sr), cx, y, INK, 1f, ts);
+		if (emblem == null)
+		{
+			centered(g, sr, cx, cy + 6 * ts, INK, 1f, ts);      // placement: the count sits where the emblem will be
+		}
+		else
+		{
+			centered(g, sr, cx, y, INK, 1f, ts);
+			y += 14 * ts;
+		}
 		g.setFont(small);
-		y += 14 * ts;
 		centered(g, tier, cx, y, hi, 1f, ts);
 		if (b != null)
 		{
@@ -156,12 +172,12 @@ class RankedPvmOverlay extends Overlay
 	}
 
 	/** Emblem, then "Curator 1748 SR" on one line, a thin bar and the SR to the next tier. */
-	private Dimension minimal(Graphics2D g, float k, int ts, String tier, int sr, Color hi, Color tc, float progress, String toNextText,
+	private Dimension minimal(Graphics2D g, float k, int ts, String tier, String srText, Color hi, Color tc, float progress, String toNextText,
 		BufferedImage emblem, RankedPvmPlugin.Breakdown b)
 	{
 		Font small = font(k < 0.75f ? FontManager.getRunescapeSmallFont() : FontManager.getRunescapeFont(), ts);   // same as RuneLite's own overlays
 		Font bold = font(FontManager.getRunescapeBoldFont(), ts);
-		int e = Math.round(38 * k);
+		int e = emblem == null ? 0 : Math.round(38 * k);
 		int textH = 40 * ts;
 		int top = Math.max(0, (e - textH) / 2);      // a big emblem: the text sits beside its middle
 		if (emblem != null)
@@ -172,7 +188,6 @@ class RankedPvmOverlay extends Overlay
 		g.setFont(bold);
 		text(g, tier, x, top + 15 * ts, hi, 1f, ts);
 		int tw = g.getFontMetrics().stringWidth(tier);
-		String srText = sr + " SR";
 		text(g, srText, x + tw + 6 * ts, top + 15 * ts, INK, 1f, ts);
 		int barW = Math.max(110 * ts, tw + 6 * ts + g.getFontMetrics().stringWidth(srText));
 		int barH = 4 * ts;
@@ -186,6 +201,7 @@ class RankedPvmOverlay extends Overlay
 		}
 		g.setFont(small);
 		text(g, toNextText, x, top + 37 * ts, INK, 1f, ts);
+		barW = Math.max(barW, g.getFontMetrics().stringWidth(toNextText));
 		int listW = barW;      // the numbers line up on the right, past the longest name
 		if (b != null)
 		{

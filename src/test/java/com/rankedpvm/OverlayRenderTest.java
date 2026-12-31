@@ -28,6 +28,7 @@ public class OverlayRenderTest
 		Integer floor = 1717;
 		boolean inRaid;
 		Breakdown change;
+		int[] placement;
 
 		@Override public String getOverlayTier() { return tier; }
 		@Override public Integer getOverlaySr() { return sr; }
@@ -35,6 +36,7 @@ public class OverlayRenderTest
 		@Override public String getOverlayNextTier() { return "Eye of the Archive"; }
 		@Override public Integer getOverlayFloor() { return floor; }
 		@Override public Breakdown getBreakdown() { return change; }
+		@Override public int[] getOverlayPlacement() { return placement; }
 		@Override boolean isInRaid() { return inRaid; }
 	}
 
@@ -105,6 +107,17 @@ public class OverlayRenderTest
 		p.floor = 1830;
 		assertTrue(draw(p, config(true, false, 100, BADGE), "badge-eye").width > 84);   // the long name fits inside
 		assertNotNull(draw(p, config(true, false, 100, MINIMAL), "minimal-eye"));
+	}
+
+	@Test
+	public void placementShowsRaidsDoneNotSr() throws Exception
+	{
+		FakePlugin p = new FakePlugin();
+		p.tier = null;
+		assertNull(draw(p, config(true, false, 100, BADGE), "nothing"));
+		p.placement = new int[]{2, 6};
+		assertNotNull(draw(p, config(true, false, 100, BADGE), "badge-placing"));
+		assertNotNull(draw(p, config(true, false, 100, MINIMAL), "minimal-placing"));
 	}
 
 	@Test

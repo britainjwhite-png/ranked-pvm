@@ -5,6 +5,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import com.google.gson.Gson;
+import com.google.gson.JsonArray;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.image.BufferedImage;
@@ -67,13 +69,13 @@ public class PanelTest
 		assertFalse(off, off.contains("1748 SR") || off.contains("&lt; you") || off.contains("[Open my report card]") || off.contains("[Delete my data]"));
 		assertTrue(off.contains("Ranks are off") && off.contains("Curator"));		// the tier list itself stays
 		assertTrue(noRankIcon(p));
-		assertFalse("empty headings", off.contains("YOUR TFA RANK") || off.contains("DISCORD"));
+		assertFalse("empty headings", off.contains("YOUR TFA RANK") || off.contains("TAXPAYERS CLAN"));
 		assertTrue(on.contains("YOUR TFA RANK"));
 
 		p.showLinkCode("ABC123");		// and they come back when there is something to show
 		p.showRank("Curator", 1748, 3, "ranked", "damage", "switch speed", 32, "Eye of the Archive", 82);
 		settle();
-		assertTrue(visible(p).contains("DISCORD") && visible(p).contains("YOUR TFA RANK") && visible(p).contains("[New link code]"));
+		assertTrue(visible(p).contains("TAXPAYERS CLAN") && visible(p).contains("YOUR TFA RANK") && visible(p).contains("[New code]"));
 	}
 
 	private static boolean noRankIcon(Container c)
@@ -172,6 +174,71 @@ public class PanelTest
 		p.showSetup(RankedPvmPlugin.Logger.READY, true);
 		settle();
 		assertFalse(visible(p).contains("live logging is off") || visible(p).contains("only rank if"));
+	}
+
+	@Test
+	public void placementSaysHowManyRaidsAndHidesTheNumber() throws Exception
+	{
+		RankedPvmPanel p = new RankedPvmPanel();
+		p.showStatus("Uploads on. 10 rooms sent from this PC.");
+		p.showSetup(RankedPvmPlugin.Logger.READY, true);
+		p.showPlacement(new int[]{2, 6}, "Keeper");
+		p.showRank(null, 1446, 12, "x", "uptime", "specs", 2, "Warden", 121);
+		p.showLinkOffer();
+		settle();
+		String t = visible(p);
+		assertTrue(t, t.contains("Placement: 2 of 6 raids") && t.contains("4 more raids") && t.contains("Keeper") && !t.contains("1446"));
+		assertTrue(t.contains("In the clan?") && !t.contains("/link ") && t.contains("[Help]") && !t.contains("[Copy my rank card]"));
+		picture(p, "placing");
+		p.showLinkCode("ABC123");
+		p.showLinkOffer();
+		settle();
+		assertTrue(visible(p).contains("/link ABC123"));
+	}
+
+	@Test
+	public void rankedShowsRecentRaidsAndTheCard() throws Exception
+	{
+		JsonArray rows = new Gson().fromJson("[{\"start\":\"2026-12-31T18:00:29.000Z\",\"sr\":1723,\"change\":5},{\"start\":\"2026-12-30T05:45:03.000Z\",\"sr\":1718,\"change\":-4},{\"start\":\"2026-12-30T05:24:32.000Z\",\"sr\":1722,\"change\":null}]", JsonArray.class);
+		assertNull(RankedPvmPlugin.recentFrom(rows, true));
+		RankedPvmPanel p = new RankedPvmPanel();
+		p.showStatus("Uploads on. 5 rooms sent from this PC.");
+		p.showSetup(RankedPvmPlugin.Logger.READY, true);
+		p.showPlacement(null, null);
+		p.showRecent(RankedPvmPlugin.recentFrom(rows, false));
+		p.showRank("Curator", 1723, 5, "ranked", "damage", "switch speed", 33, "Eye of the Archive", 107);
+		p.showLadder(null, "Curator");
+		p.showCopy(true);
+		p.showLinked();
+		settle();
+		String t = visible(p);
+		assertTrue(t, t.contains("RECENT RAIDS") && t.contains("1723 SR") && t.contains("+5") && t.contains("-4") && t.contains("[Copy my rank card]"));
+		picture(p, "ranked");
+		p.showUploadsOff();
+		settle();
+		assertFalse(visible(p).contains("RECENT RAIDS") || visible(p).contains("[Copy my rank card]"));
+	}
+
+	@Test
+	public void theRankCardDrawsForEveryTier() throws Exception
+	{
+		String[] tiers = {"Initiate", "Scribe", "Keeper", "Warden", "Curator", "Eye of the Archive"};
+		for (int i = 0; i < 6; i++)
+		{
+			BufferedImage img = RankCard.draw(new RankCard.Info("Wwwwwwwwwwww", tiers[i], 1723, i % 2 == 0 ? 5 : -12, "x", 107, "switch speed", 133));
+			assertEquals(560, img.getWidth());
+			ImageIO.write(img, "png", new File("build/card-" + i + ".png"));
+		}
+		ImageIO.write(RankCard.draw(new RankCard.Info("Downfall Os", "Curator", 1723, 5, "Eye of the Archive", 107, "damage", 33)), "png", new File("build/card-me.png"));
+	}
+
+	@Test
+	public void everyReasonARaidWasLeftOutIsSaidPlainly()
+	{
+		assertTrue(RankedPvmPlugin.whyNot("practice").contains("practice mode") && !RankedPvmPlugin.whyNot("practice").contains("Combat Logger"));
+		assertTrue(RankedPvmPlugin.whyNot("late").contains("Archive Guardian"));
+		assertTrue(RankedPvmPlugin.whyNot("partial").contains("missing"));
+		assertTrue(RankedPvmPlugin.whyNot(null).contains("Combat Logger"));
 	}
 
 	@Test

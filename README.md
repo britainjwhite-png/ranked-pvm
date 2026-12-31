@@ -26,6 +26,8 @@ Nothing is shown during a fight. The plugin only records and shows results after
 ## Features
 
 - **Side panel:** your tier and SR, SR from your last raid, SR to the next tier, best skill and what to work on, the tier ladder, your last room.
+- **Recent raids:** your last five, with the SR each one gave or took.
+- **Copy my rank card:** a picture of your rank for Discord. It's made on your PC and goes to the clipboard, nowhere else.
 - **Where your SR came from:** after a rank update, the overlay briefly shows how each skill moved your SR.
 - **Rank overlay** (optional, off by default): your tier emblem and SR on screen; hidden in the raid unless you turn that on.
 - **Party ranks** (optional, off by default): if you turn on *Share my rank with my party*, players in your RuneLite party who
@@ -60,7 +62,8 @@ Uploads are **off by default**. Turn on *Upload rooms for TFA ranks* to send roo
 - **Sent:** your own room record: room name and time, your character name, your damage, hits, specs, damage taken, deaths,
   gear item ids, attack animations, and HP/prayer/spec energy per tick.
 - **Never sent:** anything about other players (names, gear, positions), chat, your account details.
-- **Linking:** the panel shows a 6-letter code; typing `/link CODE` in the Taxpayers Discord ties this PC to your Discord
+- **Your character name** is sent as soon as uploads are on, so raids runelogs already has for you can be ranked right away.
+- **Linking** (Taxpayers members only): press *Get my link code* for a 6-letter code; typing `/link CODE` in the Taxpayers Discord ties this PC to your Discord
   account. The server keeps only a fingerprint of this PC's key.
 - **Your IP address** is seen by the server when you upload, as with any website. It is never written down or logged; to limit
   new installs, it's held in memory for an hour when it creates one. See [SECURITY.md](SECURITY.md).

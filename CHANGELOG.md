@@ -6,6 +6,12 @@ Not yet on the Plugin Hub. Every change is in the [commit history](https://githu
 
 ### 31 December 2026
 
+- Your past raids count straight away: turn uploads on and the server looks for the raids runelogs already has for you.
+- Placement is clear: the panel and overlay say how many of the 6 raids you've done and which tier you're heading for.
+- Recent raids in the panel, with the SR each one gave or took.
+- *Copy my rank card* puts a picture of your rank on the clipboard, ready to paste into Discord.
+- If a raid isn't ranked, the plugin says why: practice mode, a log that started late, a gap, or no Combat Logger.
+- *Help* button. The Discord link is now a small offer for Taxpayers members instead of a code everyone sees.
 - Setup checklist at the top of the side panel until you're ranked: Combat Logger on, live logging on, uploads on, first raid. It ticks itself off, and *Show me how* opens a picture guide. Once you're ranked, a single line warns you if Combat Logger is off.
 - A chat message when you walk into the raid without a working Combat Logger, and one if a raid wasn't ranked.
 - The on-screen rank uses the game's own font with a single thin shadow, so it's readable at small sizes. The size setting now scales the emblem; text never gets blurry or too small.

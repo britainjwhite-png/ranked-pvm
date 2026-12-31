@@ -26,7 +26,7 @@ Say what you found and how to reproduce it. You'll get a reply within a few days
   that isn't already public.
 - **Uploads are checked:** known rooms only, sensible lengths, rows of the right shape, numbers in range, short text fields,
   and damage that adds up to the hits listed. Anything else is refused.
-- **Limits:** 60 uploads an hour per install, 5 new installs an hour per address and 200 an hour overall, at most 512 KB per
+- **Limits:** 60 uploads an hour per install, 5 new installs an hour per address and 1,000 an hour overall, at most 512 KB per
   upload. A compressed upload is never unpacked past 512 KB. A client that stalls mid-request is cut off after 20 seconds.
   Uploads pause if the server gets low on disk, and the plugin keeps the rooms on your PC and sends them later.
 - **IP addresses** are never written down. The web server and the API keep no request logs. To limit new installs, the API
