@@ -25,6 +25,11 @@ class RankedPvmPanel extends PluginPanel
 	private final JLabel status = label("", FontManager.getRunescapeSmallFont(), Color.LIGHT_GRAY);
 	private final JLabel rank = label("", FontManager.getRunescapeBoldFont(), new Color(232, 180, 60));
 	private final JLabel rankDetail = label("", FontManager.getRunescapeSmallFont(), Color.WHITE);
+	/** headings (and the gap under them) that only show while there is something below them */
+	private final JLabel rankHead = section("Your TFA rank");
+	private final JLabel linkHead = section("Discord");
+	private final java.awt.Component rankGap = Box.createVerticalStrut(12);
+	private final java.awt.Component linkGap = Box.createVerticalStrut(12);
 	private final JLabel link = label("", FontManager.getRunescapeSmallFont(), Color.WHITE);
 	private final JLabel lastRoom = label("No room recorded yet this session.", FontManager.getRunescapeSmallFont(), Color.LIGHT_GRAY);
 	private final JLabel party = label("", FontManager.getRunescapeSmallFont(), Color.WHITE);
@@ -43,6 +48,8 @@ class RankedPvmPanel extends PluginPanel
 	RankedPvmPanel()
 	{
 		super(false);
+		rankDetail.setBorder(BorderFactory.createEmptyBorder(0, 0, 6, 0));
+		link.setBorder(BorderFactory.createEmptyBorder(0, 0, 6, 0));
 		setLayout(new BorderLayout());
 		setBackground(ColorScheme.DARK_GRAY_COLOR);
 		JPanel body = new JPanel();
@@ -54,14 +61,13 @@ class RankedPvmPanel extends PluginPanel
 		body.add(Box.createVerticalStrut(4));
 		body.add(status);
 		body.add(Box.createVerticalStrut(12));
-		body.add(section("Your TFA rank"));
+		body.add(rankHead);
 		body.add(rank);
 		body.add(rankDetail);
-		body.add(Box.createVerticalStrut(6));
 		openCard.setAlignmentX(LEFT_ALIGNMENT);
 		openCard.setVisible(false);
 		body.add(openCard);
-		body.add(Box.createVerticalStrut(12));
+		body.add(rankGap);
 		body.add(section("Ranks"));
 		ladderBox.setLayout(new BoxLayout(ladderBox, BoxLayout.Y_AXIS));
 		ladderBox.setBackground(ColorScheme.DARK_GRAY_COLOR);
@@ -77,12 +83,11 @@ class RankedPvmPanel extends PluginPanel
 		body.add(section("Last room"));
 		body.add(lastRoom);
 		body.add(Box.createVerticalStrut(12));
-		body.add(section("Discord"));
+		body.add(linkHead);
 		body.add(link);
-		body.add(Box.createVerticalStrut(6));
 		newCode.setAlignmentX(LEFT_ALIGNMENT);
 		body.add(newCode);
-		body.add(Box.createVerticalStrut(12));
+		body.add(linkGap);
 		refresh.setAlignmentX(LEFT_ALIGNMENT);
 		body.add(refresh);
 		body.add(Box.createVerticalStrut(6));
@@ -109,6 +114,20 @@ class RankedPvmPanel extends PluginPanel
 		JLabel l = label(text.toUpperCase(), FontManager.getRunescapeSmallFont(), ColorScheme.LIGHT_GRAY_COLOR.darker());
 		l.setBorder(BorderFactory.createEmptyBorder(0, 0, 2, 0));
 		return l;
+	}
+
+	/** An empty section takes no room at all, heading included. */
+	private void showSections()
+	{
+		boolean r = !rank.getText().isEmpty();
+		rankHead.setVisible(r);
+		rank.setVisible(r);
+		rankDetail.setVisible(r);
+		rankGap.setVisible(r);
+		boolean d = !link.getText().isEmpty();
+		linkHead.setVisible(d);
+		link.setVisible(d);
+		linkGap.setVisible(d);
 	}
 
 	private static String wrap(String text)
@@ -279,8 +298,12 @@ class RankedPvmPanel extends PluginPanel
 		later(() -> lastRoom.setText(wrap(text)));
 	}
 
-	private static void later(Runnable r)
+	private void later(Runnable r)
 	{
-		SwingUtilities.invokeLater(r);
+		SwingUtilities.invokeLater(() ->
+		{
+			r.run();
+			showSections();
+		});
 	}
 }

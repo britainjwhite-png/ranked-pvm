@@ -64,6 +64,13 @@ public class PanelTest
 		assertFalse(off, off.contains("1748 SR") || off.contains("&lt; you") || off.contains("[Open my report card]") || off.contains("[Delete my data]"));
 		assertTrue(off.contains("Upload rooms for TFA ranks") && off.contains("Curator"));		// the tier list itself stays
 		assertTrue(noRankIcon(p));
+		assertFalse("empty headings", off.contains("YOUR TFA RANK") || off.contains("DISCORD"));
+		assertTrue(on.contains("YOUR TFA RANK"));
+
+		p.showLinkCode("ABC123");		// and they come back when there is something to show
+		p.showRank("Curator", 1748, 3, "ranked", "damage", "switch speed", 32, "Eye of the Archive", 82);
+		settle();
+		assertTrue(visible(p).contains("DISCORD") && visible(p).contains("YOUR TFA RANK") && visible(p).contains("[New link code]"));
 	}
 
 	private static boolean noRankIcon(Container c)

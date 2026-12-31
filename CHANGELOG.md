@@ -7,7 +7,7 @@ Not yet on the Plugin Hub. Every change is in the [commit history](https://githu
 ### 30 December 2026
 
 - *Delete my data* button in the side panel: removes everything this PC has sent, and turns uploads off.
-- Turning uploads off now clears the panel, the on-screen rank and party sharing straight away (your emblem, "< you" and the report card button used to stay).
+- Turning uploads off now clears the panel, the on-screen rank and party sharing straight away (your emblem, "< you" and the report card button used to stay). Headings with nothing under them are hidden.
 - Alts and name changes work: one install can upload for up to 5 characters.
 - Party ranks are checked with a key shipped in the plugin, so nothing contacts the server until uploads are on.
 - When the server refuses a room for good, the panel says so instead of "can't reach the server", and it isn't sent again.
