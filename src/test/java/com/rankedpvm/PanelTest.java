@@ -253,4 +253,29 @@ public class PanelTest
 			assertNull(ApiClient.refusal(code));
 		}
 	}
+
+	@Test
+	public void theTopRanksSwitchIsHiddenUntilOfferedAndStartsOff() throws Exception
+	{
+		RankedPvmPanel p = new RankedPvmPanel();
+		p.showStatus("Uploads on. 5 rooms sent from this PC.");
+		p.showSetup(RankedPvmPlugin.Logger.READY, true);
+		p.showRank("Curator", 1723, 5, "ranked", "damage", "switch speed", 33, "Eye of the Archive", 107);
+		p.showCopy(true);
+		settle();
+		assertFalse(p.topRanks.isVisible());
+		p.showTopRanks(false, false);
+		settle();
+		assertTrue(p.topRanks.isVisible() && !p.topRanks.isSelected() && !p.topRanks.isEnabled());
+		p.showTopRanks(false, true);
+		settle();
+		assertTrue(p.topRanks.isEnabled() && !p.topRanks.isSelected());
+		picture(p, "top-ranks");
+		p.showTopRanks(true, true);
+		settle();
+		assertTrue(p.topRanks.isSelected());
+		p.showUploadsOff();
+		settle();
+		assertFalse(p.topRanks.isVisible());
+	}
 }

@@ -57,6 +57,14 @@ class ApiClient
 		send(auth(secret).url(BASE + "/v1/hello").post(RequestBody.create(JSON, gson.toJson(o))).build(), done);
 	}
 
+	/** Puts your own name on, or takes it off, the public top ranks page. Off until you switch it on. */
+	void topRanks(String secret, boolean show, Consumer<JsonObject> done)
+	{
+		JsonObject o = new JsonObject();
+		o.addProperty("show", show);
+		send(auth(secret).url(BASE + "/v1/leaderboard").post(RequestBody.create(JSON, gson.toJson(o))).build(), done);
+	}
+
 	/** Deletes everything this install has sent. */
 	void deleteMe(String secret, Consumer<JsonObject> done)
 	{

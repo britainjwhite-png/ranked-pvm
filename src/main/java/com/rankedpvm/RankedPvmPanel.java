@@ -11,6 +11,7 @@ import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 import javax.swing.ImageIcon;
 import javax.swing.JPanel;
@@ -51,6 +52,8 @@ class RankedPvmPanel extends PluginPanel
 	final JButton setupGuide = new JButton("Show me how");
 	final JButton help = new JButton("Help");
 	final JButton copyCard = new JButton("Copy my rank card");
+	/** only there when the server offers it; unticked until the player ticks it */
+	final JCheckBox topRanks = new JCheckBox("<html><body style='width:135px'>Show me on the top ranks page</body></html>");
 	private int[] placement;
 	private String heading;
 	private final JLabel recentHead = section("Recent raids");
@@ -100,6 +103,12 @@ class RankedPvmPanel extends PluginPanel
 		copyCard.setVisible(false);
 		body.add(Box.createVerticalStrut(4));
 		body.add(copyCard);
+		topRanks.setAlignmentX(LEFT_ALIGNMENT);
+		topRanks.setFont(FontManager.getRunescapeSmallFont());
+		topRanks.setBackground(ColorScheme.DARK_GRAY_COLOR);
+		topRanks.setForeground(Color.WHITE);
+		topRanks.setVisible(false);
+		body.add(topRanks);
 		body.add(rankGap);
 		body.add(recentHead);
 		recentBox.setLayout(new java.awt.GridLayout(0, 3, 6, 2));
@@ -276,6 +285,7 @@ class RankedPvmPanel extends PluginPanel
 			newCode.setVisible(false);
 			openCard.setVisible(false);
 			copyCard.setVisible(false);
+			topRanks.setVisible(false);
 			recentBox.removeAll();
 			placement = null;
 			deleteData.setVisible(false);
@@ -331,6 +341,20 @@ class RankedPvmPanel extends PluginPanel
 	void showCopy(boolean available)
 	{
 		later(() -> copyCard.setVisible(available));
+	}
+
+	/** null hides the switch. It can't be ticked until this PC has sent a ranked raid of this character. */
+	void showTopRanks(Boolean on, boolean can)
+	{
+		later(() ->
+		{
+			topRanks.setVisible(on != null);
+			topRanks.setSelected(on != null && on);
+			topRanks.setEnabled(can);
+			topRanks.setForeground(can ? Color.WHITE : Color.GRAY);
+			topRanks.setToolTipText(can ? "Anyone could see your name, tier, SR and number of raids on rankedpvm.com/top"
+				: "Finish a ranked raid with this plugin first");
+		});
 	}
 
 	void showCopied(boolean ok)

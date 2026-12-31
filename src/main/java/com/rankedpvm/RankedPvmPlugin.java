@@ -253,6 +253,7 @@ public class RankedPvmPlugin extends Plugin
 		panel.deleteData.addActionListener(e -> confirmDelete());
 		panel.help.addActionListener(e -> LinkBrowser.browse(HELP_PAGE));
 		panel.copyCard.addActionListener(e -> copyCard());
+		panel.topRanks.addActionListener(e -> setTopRanks(panel.topRanks.isSelected()));
 		panel.setupGuide.addActionListener(e -> LinkBrowser.browse(SETUP_PAGE));
 		panel.howRanks.addActionListener(e -> LinkBrowser.browse(RANKS_PAGE));
 		wsClient.registerMessage(RankShareMessage.class);
@@ -916,6 +917,7 @@ public class RankedPvmPlugin extends Plugin
 			{
 				panel.showLinkOffer();
 			}
+			showTopRanks(res.get("leaderboard"));
 			needsHello = !res.has("rsn") || res.get("rsn").isJsonNull();
 			if (res.has("looking_up") && res.get("looking_up").getAsBoolean())
 			{
@@ -1059,6 +1061,46 @@ public class RankedPvmPlugin extends Plugin
 				c == null ? "" : (c > 0 ? "+" : "") + c});
 		}
 		return out;
+	}
+
+	private void showTopRanks(JsonElement el)
+	{
+		if (el == null || !el.isJsonObject())
+		{
+			panel.showTopRanks(null, false);
+			return;
+		}
+		JsonObject o = el.getAsJsonObject();
+		panel.showTopRanks(o.get("show").getAsBoolean(), o.get("can").getAsBoolean());
+	}
+
+	/** The switch was clicked. Going public asks first; coming off it doesn't. */
+	private void setTopRanks(boolean show)
+	{
+		String s = secret;
+		if (s == null || !config.uploadRooms())
+		{
+			panel.showTopRanks(null, false);
+			return;
+		}
+		if (show && JOptionPane.showConfirmDialog(panel,
+			"Anyone will be able to see your name, tier, SR and number of ranked raids\non rankedpvm.com/top. You can switch it off any time.",
+			"Show me on the top ranks page", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION)
+		{
+			panel.showTopRanks(false, true);
+			return;
+		}
+		api.topRanks(s, show, res ->
+		{
+			if (!config.uploadRooms())
+			{
+				return;
+			}
+			boolean saved = res != null && res.has("show");
+			panel.showTopRanks(saved == show, true);
+			panel.showStatus(saved ? (show ? "You're on the top ranks page once you have a tier." : "You're off the top ranks page.")
+				: "That didn't save. Try again in a minute.");
+		});
 	}
 
 	/** Puts a picture of your rank on the clipboard, ready to paste into Discord. Nothing is sent anywhere. */
