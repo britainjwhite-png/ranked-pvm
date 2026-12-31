@@ -101,7 +101,7 @@ public interface RankedPvmConfig extends Config
 	@ConfigItem(
 		keyName = "cardSize",
 		name = "Rank overlay size",
-		description = "How big the rank overlay is drawn (100% is the normal size).",
+		description = "How big the emblem is drawn (100% is the normal size). Text stays at a readable size, and doubles from 150%.",
 		position = 5
 	)
 	default int cardSize()

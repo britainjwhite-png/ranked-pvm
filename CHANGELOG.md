@@ -4,6 +4,10 @@ Not yet on the Plugin Hub. Every change is in the [commit history](https://githu
 
 ## Unreleased
 
+### 31 December 2026
+
+- The on-screen rank uses the game's own font with a single thin shadow, so it's readable at small sizes. The size setting now scales the emblem; text never gets blurry or too small.
+
 ### 30 December 2026
 
 - *Delete my data* button in the side panel: removes everything this PC has sent, and turns uploads off.

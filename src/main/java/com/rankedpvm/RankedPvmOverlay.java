@@ -7,16 +7,14 @@ import java.awt.Font;
 import java.awt.GradientPaint;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
-import java.awt.font.TextAttribute;
-import java.awt.geom.AffineTransform;
 import java.awt.geom.Arc2D;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import javax.inject.Inject;
+import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayPosition;
 import net.runelite.client.util.ImageUtil;
@@ -24,7 +22,8 @@ import net.runelite.client.util.ImageUtil;
 /**
  * Optional rank overlay, no box: your tier emblem, SR and progress to the next tier, in one of two styles.
  * Badge: the emblem inside a ring that fills toward the next tier, SR and tier under it. Minimal: emblem, tier and SR on one
- * line, a thin bar and the SR to the next tier. Text is outlined so it reads on any background. After your SR changes, where
+ * line, a thin bar and the SR to the next tier. Text is the game's own font at its real size with the game's one-pixel shadow: the
+ * size setting scales the emblem, and text only ever doubles, because in-between sizes blur it. After your SR changes, where
  * it came from ("+29 SR", damage +14, uptime +8 ...) shows under it for a few seconds and fades out.
  * Off by default; hidden in the raid unless the player chooses otherwise. Only your own rank; nothing during a fight.
  */
@@ -42,13 +41,7 @@ class RankedPvmOverlay extends Overlay
 	private static final Color DOWN = new Color(0xef7a6b);
 	private static final long SHOW_MS = 12_000;
 	private static final long FADE_MS = 2_500;
-
-	private static final Font BIG = new Font(Font.SANS_SERIF, Font.BOLD, 17);
-	private static final Font MID = new Font(Font.SANS_SERIF, Font.BOLD, 14);
-	private static final Font LABEL = new Font(Font.SANS_SERIF, Font.BOLD, 9)
-		.deriveFont(Collections.singletonMap(TextAttribute.TRACKING, 0.1f));
-	private static final Font BOLD_SMALL = new Font(Font.SANS_SERIF, Font.BOLD, 11);
-	private static final Font SMALL = new Font(Font.SANS_SERIF, Font.PLAIN, 10);
+	private static final int LINE = 15;
 
 	private final Map<String, BufferedImage> emblems = new HashMap<>();
 	private final RankedPvmPlugin plugin;
@@ -79,14 +72,12 @@ class RankedPvmOverlay extends Overlay
 			return null;
 		}
 		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-		g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+		g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);   // the game font is made of whole pixels
 		g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
 		g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
-		g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
-		// size from the "Rank overlay size" setting (50-200%); drawn at that size, so text stays sharp
+		// size from the "Rank overlay size" setting (50-200%)
 		float scale = Math.max(0.5f, Math.min(2f, config.cardSize() / 100f));
-		AffineTransform before = g.getTransform();
-		g.scale(scale, scale);
+		int ts = scale >= 1.5f ? 2 : 1;
 
 		int ti = tierIndex(tier);
 		Color tc = ti < 0 ? MUTED : COLOURS[ti][0];
@@ -102,31 +93,30 @@ class RankedPvmOverlay extends Overlay
 		BufferedImage emblem = ti < 0 ? null : emblems.get(tier);
 		RankedPvmPlugin.Breakdown b = activeBreakdown();
 
-		Dimension d = config.cardStyle() == RankedPvmConfig.RankStyle.MINIMAL
-			? minimal(g, tier, sr, hi, tc, progress, toNextText, emblem, b)
-			: badge(g, tier, sr, hi, progress, emblem, b);
-		g.setTransform(before);
-		return new Dimension(Math.round(d.width * scale), Math.round(d.height * scale));
+		return config.cardStyle() == RankedPvmConfig.RankStyle.MINIMAL
+			? minimal(g, scale, ts, tier, sr, hi, tc, progress, toNextText, emblem, b)
+			: badge(g, scale, ts, tier, sr, hi, progress, emblem, b);
 	}
 
 	/** Emblem in a progress ring, SR and tier under it. */
-	private Dimension badge(Graphics2D g, String tier, int sr, Color hi, float progress, BufferedImage emblem,
+	private Dimension badge(Graphics2D g, float k, int ts, String tier, int sr, Color hi, float progress, BufferedImage emblem,
 		RankedPvmPlugin.Breakdown b)
 	{
-		g.setFont(LABEL);
-		int w = Math.max(84, g.getFontMetrics().stringWidth(tier.toUpperCase()) + 8);   // Eye of the Archive is wider than the ring
+		Font small = font(k < 0.75f ? FontManager.getRunescapeSmallFont() : FontManager.getRunescapeFont(), ts);   // same as RuneLite's own overlays
+		Font bold = font(FontManager.getRunescapeBoldFont(), ts);
+		g.setFont(small);
+		int w = Math.max(Math.round(68 * k), g.getFontMetrics().stringWidth(tier) + 8);   // Eye of the Archive is wider than the ring
 		if (b != null)
 		{
-			g.setFont(SMALL);
 			for (String[] p : b.parts)
 			{
 				w = Math.max(w, g.getFontMetrics().stringWidth(p[0] + "  " + p[1]) + 8);
 			}
 		}
 		float cx = w / 2f;
-		float ring = 60;
-		float cy = 4 + ring / 2;
-		g.setStroke(new BasicStroke(4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+		float ring = 60 * k;
+		float cy = 4 * k + ring / 2;
+		g.setStroke(new BasicStroke(4f * k, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 		g.setColor(new Color(0, 0, 0, 120));
 		g.draw(new Ellipse2D.Float(cx - ring / 2, cy - ring / 2, ring, ring));
 		if (progress > 0)
@@ -136,104 +126,114 @@ class RankedPvmOverlay extends Overlay
 		}
 		if (emblem != null)
 		{
-			g.drawImage(emblem, Math.round(cx - 22), Math.round(cy - 22), 44, 44, null);
+			int e = Math.round(44 * k);
+			g.drawImage(emblem, Math.round(cx - e / 2f), Math.round(cy - e / 2f), e, e, null);
 		}
-		int y = Math.round(cy + ring / 2) + 19;
-		g.setFont(BIG);
-		centered(g, String.valueOf(sr), cx, y, INK);
-		g.setFont(LABEL);
-		y += 12;
-		centered(g, tier.toUpperCase(), cx, y, hi);
+		int y = Math.round(cy + ring / 2 + 2 * k) + 16 * ts;
+		g.setFont(bold);
+		centered(g, String.valueOf(sr), cx, y, INK, 1f, ts);
+		g.setFont(small);
+		y += 14 * ts;
+		centered(g, tier, cx, y, hi, 1f, ts);
 		if (b != null)
 		{
 			float a = fadeFor();
-			g.setFont(BOLD_SMALL);
-			y += 17;
-			centered(g, signed(b.change) + " SR", cx, y, alpha(b.change >= 0 ? UP : DOWN, a));
-			g.setFont(SMALL);
+			g.setFont(bold);
+			y += 19 * ts;
+			centered(g, signed(b.change) + " SR", cx, y, b.change >= 0 ? UP : DOWN, a, ts);
+			g.setFont(small);
 			for (String[] p : b.parts)
 			{
-				y += 13;
+				y += LINE * ts;
 				int lw = g.getFontMetrics().stringWidth(p[0] + "  ");
 				int vw = g.getFontMetrics().stringWidth(p[1]);
 				float x0 = cx - (lw + vw) / 2f;
-				outlined(g, p[0], x0, y, alpha(MUTED, a), a);
-				outlined(g, p[1], x0 + lw, y, alpha(p[1].startsWith("-") ? DOWN : UP, a), a);
+				text(g, p[0], x0, y, INK, a, ts);
+				text(g, p[1], x0 + lw, y, p[1].startsWith("-") ? DOWN : UP, a, ts);
 			}
 		}
-		return new Dimension(w, y + 5);
+		return new Dimension(w, y + 4 * ts);
 	}
 
 	/** Emblem, then "Curator 1748 SR" on one line, a thin bar and the SR to the next tier. */
-	private Dimension minimal(Graphics2D g, String tier, int sr, Color hi, Color tc, float progress, String toNextText,
+	private Dimension minimal(Graphics2D g, float k, int ts, String tier, int sr, Color hi, Color tc, float progress, String toNextText,
 		BufferedImage emblem, RankedPvmPlugin.Breakdown b)
 	{
-		int e = 34;
+		Font small = font(k < 0.75f ? FontManager.getRunescapeSmallFont() : FontManager.getRunescapeFont(), ts);   // same as RuneLite's own overlays
+		Font bold = font(FontManager.getRunescapeBoldFont(), ts);
+		int e = Math.round(38 * k);
+		int textH = 40 * ts;
+		int top = Math.max(0, (e - textH) / 2);      // a big emblem: the text sits beside its middle
 		if (emblem != null)
 		{
-			g.drawImage(emblem, 0, 2, e, e, null);
+			g.drawImage(emblem, 0, Math.max(0, (textH - e) / 2), e, e, null);
 		}
-		int x = e + 6;
-		g.setFont(MID);
-		outlined(g, tier, x, 16, hi, 1f);
+		int x = e + 6 * ts;
+		g.setFont(bold);
+		text(g, tier, x, top + 15 * ts, hi, 1f, ts);
 		int tw = g.getFontMetrics().stringWidth(tier);
 		String srText = sr + " SR";
-		outlined(g, srText, x + tw + 6, 16, INK, 1f);
-		int lineW = tw + 6 + g.getFontMetrics().stringWidth(srText);
-		int barW = Math.max(110, lineW);
+		text(g, srText, x + tw + 6 * ts, top + 15 * ts, INK, 1f, ts);
+		int barW = Math.max(110 * ts, tw + 6 * ts + g.getFontMetrics().stringWidth(srText));
+		int barH = 4 * ts;
 		g.setColor(new Color(0, 0, 0, 150));
-		g.fill(new RoundRectangle2D.Float(x, 22, barW, 4, 4, 4));
+		g.fill(new RoundRectangle2D.Float(x, top + 20 * ts, barW, barH, barH, barH));
 		if (progress > 0)
 		{
-			float fw = Math.max(4, barW * progress);
+			float fw = Math.max(barH, barW * progress);
 			g.setPaint(new GradientPaint(x, 0, tc, x + fw, 0, hi));
-			g.fill(new RoundRectangle2D.Float(x, 22, fw, 4, 4, 4));
+			g.fill(new RoundRectangle2D.Float(x, top + 20 * ts, fw, barH, barH, barH));
 		}
-		g.setFont(SMALL);
-		outlined(g, toNextText, x, 38, MUTED, 1f);
-		int w = x + barW + 2;
-		int y = 40;
+		g.setFont(small);
+		text(g, toNextText, x, top + 37 * ts, INK, 1f, ts);
+		int listW = barW;      // the numbers line up on the right, past the longest name
+		if (b != null)
+		{
+			for (String[] p : b.parts)
+			{
+				listW = Math.max(listW, g.getFontMetrics().stringWidth(p[0] + "   " + p[1]));
+			}
+		}
+		int w = x + listW + 2;
+		int y = Math.max(e, top + textH);
 		if (b != null)
 		{
 			float a = fadeFor();
-			g.setFont(BOLD_SMALL);
-			y += 14;
-			outlined(g, signed(b.change) + " SR this raid", x, y, alpha(b.change >= 0 ? UP : DOWN, a), a);
-			g.setFont(SMALL);
+			g.setFont(bold);
+			y += 16 * ts;
+			text(g, signed(b.change) + " SR this raid", x, y, b.change >= 0 ? UP : DOWN, a, ts);
+			g.setFont(small);
 			for (String[] p : b.parts)
 			{
-				y += 13;
-				outlined(g, p[0], x + 6, y, alpha(MUTED, a), a);
-				outlined(g, p[1], x + barW - g.getFontMetrics().stringWidth(p[1]), y, alpha(p[1].startsWith("-") ? DOWN : UP, a), a);
+				y += LINE * ts;
+				text(g, p[0], x, y, INK, a, ts);
+				text(g, p[1], x + listW - g.getFontMetrics().stringWidth(p[1]), y, p[1].startsWith("-") ? DOWN : UP, a, ts);
 			}
-			y += 4;
+			y += 4 * ts;
 		}
 		return new Dimension(w, y);
 	}
 
-	/** Text with a soft dark outline, so it reads on any background; fades with the text. */
-	private static void outlined(Graphics2D g, String s, float x, float y, Color c, float a)
+	/** The game font at its own size or exactly double. */
+	private static Font font(Font f, int ts)
 	{
-		g.setColor(new Color(0, 0, 0, Math.round(200 * a)));
-		for (int dx = -1; dx <= 1; dx++)
-		{
-			for (int dy = -1; dy <= 1; dy++)
-			{
-				if (dx != 0 || dy != 0)
-				{
-					g.drawString(s, x + dx, y + dy);
-				}
-			}
-		}
-		g.setColor(new Color(0, 0, 0, Math.round(110 * a)));
-		g.drawString(s, x + 1, y + 2);
-		g.setColor(c);
-		g.drawString(s, x, y);
+		return ts == 1 ? f : f.deriveFont(f.getSize2D() * ts);
 	}
 
-	private static void centered(Graphics2D g, String s, float cx, float y, Color c)
+	/** Text on whole pixels with the game's own one-pixel shadow; both fade together. */
+	private static void text(Graphics2D g, String s, float x, float y, Color c, float a, int ts)
 	{
-		outlined(g, s, cx - g.getFontMetrics().stringWidth(s) / 2f, y, c, c.getAlpha() / 255f);
+		int px = Math.round(x);
+		int py = Math.round(y);
+		g.setColor(alpha(Color.BLACK, a));
+		g.drawString(s, px + ts, py + ts);
+		g.setColor(alpha(c, a));
+		g.drawString(s, px, py);
+	}
+
+	private static void centered(Graphics2D g, String s, float cx, float y, Color c, float a, int ts)
+	{
+		text(g, s, cx - g.getFontMetrics().stringWidth(s) / 2f, y, c, a, ts);
 	}
 
 	private static String signed(int n)

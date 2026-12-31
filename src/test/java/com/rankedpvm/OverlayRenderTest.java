@@ -77,11 +77,11 @@ public class OverlayRenderTest
 	public void badgeStyle() throws Exception
 	{
 		Dimension d = draw(new FakePlugin(), config(true, false, 100, BADGE), "badge");
-		assertEquals(84, d.width);
+		assertTrue(d.width >= 68 && d.width < 100);
 		FakePlugin p = new FakePlugin();
 		p.change = change();
 		Dimension withChange = draw(p, config(true, false, 100, BADGE), "badge-change");
-		assertEquals(d.height + 17 + 13 * 4, withChange.height);
+		assertEquals(d.height + 19 + 15 * 4, withChange.height);
 	}
 
 	@Test
@@ -92,7 +92,7 @@ public class OverlayRenderTest
 		FakePlugin p = new FakePlugin();
 		p.change = change();
 		Dimension withChange = draw(p, config(true, false, 100, MINIMAL), "minimal-change");
-		assertEquals(40 + 14 + 13 * 4 + 4, withChange.height);
+		assertEquals(40 + 16 + 15 * 4 + 4, withChange.height);
 	}
 
 	@Test
@@ -113,9 +113,17 @@ public class OverlayRenderTest
 		Dimension normal = draw(new FakePlugin(), config(true, false, 100, BADGE), "badge-100");
 		Dimension half = draw(new FakePlugin(), config(true, false, 50, BADGE), "badge-50");
 		Dimension capped = draw(new FakePlugin(), config(true, false, 900, BADGE), "badge-max");
-		assertEquals(Math.round(normal.width * 0.5f), half.width);
-		assertEquals(normal.width * 2, capped.width);   // capped at 200%
-		assertTrue(draw(new FakePlugin(), config(true, false, 75, MINIMAL), "minimal-75").width < 140);
+		assertTrue(half.height < normal.height && half.height > normal.height / 2);   // the emblem halves, the text stays readable
+		assertTrue(capped.height > normal.height * 1.8 && capped.height < normal.height * 2.2);   // capped at 200%
+		FakePlugin p = new FakePlugin();
+		p.sr = 1723;
+		p.change = new RankedPvmPlugin.Breakdown(5, Arrays.asList(new String[]{"Damage", "+5"}, new String[]{"Uptime", "+4"},
+			new String[]{"Specs", "-3"}, new String[]{"Survival", "-1"}, new String[]{"More raids counted", "+1"}));
+		for (int size : new int[]{50, 85, 100, 150})
+		{
+			draw(p, config(true, false, size, BADGE), "badge-c" + size);
+			draw(p, config(true, false, size, MINIMAL), "minimal-c" + size);
+		}
 	}
 
 	@Test
