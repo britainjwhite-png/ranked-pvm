@@ -6,7 +6,7 @@ Not yet on the Plugin Hub. Every change is in the [commit history](https://githu
 
 ### 31 December 2026
 
-- Setup checklist at the top of the side panel until you're ranked: Combat Logger on, live logging on, uploads on, first raid. It ticks itself off, and *Show me how* opens a picture guide.
+- Setup checklist at the top of the side panel until you're ranked: Combat Logger on, live logging on, uploads on, first raid. It ticks itself off, and *Show me how* opens a picture guide. Once you're ranked, a single line warns you if Combat Logger is off.
 - A chat message when you walk into the raid without a working Combat Logger, and one if a raid wasn't ranked.
 - The on-screen rank uses the game's own font with a single thin shadow, so it's readable at small sizes. The size setting now scales the emblem; text never gets blurry or too small.
 

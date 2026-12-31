@@ -157,6 +157,24 @@ public class PanelTest
 	}
 
 	@Test
+	public void aRankedPlayerIsToldWhenCombatLoggerIsOff() throws Exception
+	{
+		RankedPvmPanel p = new RankedPvmPanel();
+		p.showStatus("Uploads on. 5 rooms sent from this PC.");
+		p.showRank("Curator", 1723, 5, "ranked", "damage", "switch speed", 33, "Eye of the Archive", 107);
+		p.showSetup(RankedPvmPlugin.Logger.OFF, true);
+		settle();
+		assertTrue(visible(p).contains("Combat Logger is off.") && !visible(p).contains("To get ranked"));
+		picture(p, "ranked-off");
+		p.showSetup(RankedPvmPlugin.Logger.NOT_LIVE, true);
+		settle();
+		assertTrue(visible(p).contains("live logging is off"));
+		p.showSetup(RankedPvmPlugin.Logger.READY, true);
+		settle();
+		assertFalse(visible(p).contains("live logging is off") || visible(p).contains("only rank if"));
+	}
+
+	@Test
 	public void onlyFinalRefusalsAreNotRetried()
 	{
 		for (int code : new int[]{400, 401, 409})

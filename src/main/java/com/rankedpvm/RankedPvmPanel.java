@@ -60,6 +60,8 @@ class RankedPvmPanel extends PluginPanel
 	private boolean ranked;
 	private boolean unranked;
 	private boolean uploading;
+	/** for ranked players, whose setup list is gone: one line when Combat Logger isn't ready (a teammate may be logging) */
+	private final JLabel loggerNote = label("", FontManager.getRunescapeSmallFont(), GOLD);
 
 	RankedPvmPanel()
 	{
@@ -77,6 +79,8 @@ class RankedPvmPanel extends PluginPanel
 		body.add(Box.createVerticalStrut(4));
 		body.add(status);
 		body.add(Box.createVerticalStrut(12));
+		loggerNote.setBorder(BorderFactory.createEmptyBorder(0, 0, 12, 0));
+		body.add(loggerNote);
 		body.add(setupPanel());
 		body.add(rankHead);
 		body.add(rank);
@@ -173,6 +177,8 @@ class RankedPvmPanel extends PluginPanel
 			uploading = uploads;
 			boolean on = logger == RankedPvmPlugin.Logger.READY || logger == RankedPvmPlugin.Logger.NOT_LIVE;
 			boolean live = logger == RankedPvmPlugin.Logger.READY;
+			String wrong = live ? "" : on ? "Combat Logger's live logging is off." : logger == RankedPvmPlugin.Logger.OFF ? "Combat Logger is off." : "Combat Logger isn't installed.";
+			loggerNote.setText(live ? "" : narrow(wrong + " Your raids only rank if a teammate in your party logs them."));
 			step(loggerStep, on, on ? "Combat Logger is on"
 				: logger == RankedPvmPlugin.Logger.OFF ? "<b>Turn on Combat Logger</b>, a separate plugin"
 				: "<b>Install Combat Logger</b>, a separate plugin on the Plugin Hub");
@@ -222,7 +228,9 @@ class RankedPvmPanel extends PluginPanel
 		linkHead.setVisible(d);
 		link.setVisible(d);
 		linkGap.setVisible(d);
-		setupBox.setVisible(!ranked || unranked || !uploading);
+		boolean list = !ranked || unranked || !uploading;
+		setupBox.setVisible(list);
+		loggerNote.setVisible(!list && !loggerNote.getText().isEmpty());
 	}
 
 	private static String wrap(String text)
