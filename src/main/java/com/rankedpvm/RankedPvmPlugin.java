@@ -1076,7 +1076,7 @@ public class RankedPvmPlugin extends Plugin
 	/** Only these reasons are fixed by going through the setup steps again. */
 	static boolean needsSetup(String why)
 	{
-		return why == null || "late".equals(why) || "partial".equals(why) || "no_damage".equals(why);
+		return why == null || "late".equals(why) || "partial".equals(why) || "no_damage".equals(why) || "file".equals(why);
 	}
 
 	static String whyNot(String why)
@@ -1104,6 +1104,10 @@ public class RankedPvmPlugin extends Plugin
 		if ("no_data".equals(why))
 		{
 			return "Your last raid wasn't ranked: there aren't enough raids with your team size to compare it with yet.";
+		}
+		if ("file".equals(why))
+		{
+			return "Your last raid wasn't ranked: its log was uploaded as a file, and this plugin didn't record the same raid. Turn on live logging in Combat Logger.";
 		}
 		if ("other_name".equals(why))
 		{
