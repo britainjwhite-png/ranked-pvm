@@ -4,6 +4,10 @@ Not yet on the Plugin Hub. Every change is in the [commit history](https://githu
 
 ## Unreleased
 
+### 1 January 2027
+
+- Ranks update sooner after a raid, and the panel says what it's waiting for.
+
 ### 31 December 2026
 
 - Your past raids count straight away: turn uploads on and the server looks for the raids runelogs already has for you.

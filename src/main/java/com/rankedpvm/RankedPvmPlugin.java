@@ -923,7 +923,7 @@ public class RankedPvmPlugin extends Plugin
 			}
 			else if (res.has("rank_updating") && res.get("rank_updating").getAsBoolean())
 			{
-				panel.showStatus("Raid done. Rank updating, usually a few minutes...");
+				panel.showStatus(updatingText(str(res, "rank_stage")));
 			}
 			else
 			{
@@ -1011,6 +1011,13 @@ public class RankedPvmPlugin extends Plugin
 				checkBacks.add(executor.schedule(this::stopUpdatePoll, 15, TimeUnit.MINUTES));
 			}
 		});
+	}
+
+	/** What the rank update is doing right now, as told by the server. */
+	static String updatingText(String stage)
+	{
+		return "rating".equals(stage) ? "Raid found on runelogs. Working out your rank..."
+			: "Raid done. Waiting for it to show up on runelogs...";
 	}
 
 	static String whyNot(String why)
@@ -1206,10 +1213,10 @@ public class RankedPvmPlugin extends Plugin
 				if (res.has("rank_updating") && res.get("rank_updating").getAsBoolean())
 				{
 					// the server re-rates a few minutes after the raid (once Combat Logger's upload is on runelogs): check back
-					panel.showStatus("Raid done. Rank updating, usually a few minutes...");
-					// 30 Dec: ask every 30 s (from 90 s) until the server says the update is done, at most 25 minutes
+					panel.showStatus(updatingText("waiting"));
+					// ask our server every 15 s (from 25 s) until the server says the update is done, at most 25 minutes
 					stopUpdatePoll();
-					updatePoll = executor.scheduleAtFixedRate(this::refreshMe, 90, 30, TimeUnit.SECONDS);
+					updatePoll = executor.scheduleAtFixedRate(this::refreshMe, 25, 15, TimeUnit.SECONDS);
 					checkBacks.add(executor.schedule(this::stopUpdatePoll, 25, TimeUnit.MINUTES));
 				}
 			}
