@@ -243,6 +243,12 @@ public class PanelTest
 		assertTrue(RankedPvmPlugin.whyNot("late").contains("Archive Guardian"));
 		assertTrue(RankedPvmPlugin.whyNot("partial").contains("missing"));
 		assertTrue(RankedPvmPlugin.whyNot(null).contains("Combat Logger"));
+		for (String w : new String[]{"solo", "no_damage", "no_data", "other_name"})
+		{
+			assertFalse(w, RankedPvmPlugin.whyNot(w).contains("find it on runelogs"));		// it was found: never blame the upload
+		}
+		assertTrue(RankedPvmPlugin.needsSetup(null) && RankedPvmPlugin.needsSetup("no_damage"));
+		assertFalse(RankedPvmPlugin.needsSetup("solo") || RankedPvmPlugin.needsSetup("practice") || RankedPvmPlugin.needsSetup("other_name"));
 	}
 
 	@Test

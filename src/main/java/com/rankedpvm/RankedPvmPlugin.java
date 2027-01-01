@@ -934,7 +934,7 @@ public class RankedPvmPlugin extends Plugin
 			}
 			JsonElement lr = res.get("last_raid_ranked");
 			boolean unranked = lr != null && !lr.isJsonNull() && !lr.getAsBoolean();
-			panel.showUnranked(unranked && !"practice".equals(str(res, "last_raid_why")));
+			panel.showUnranked(unranked && needsSetup(str(res, "last_raid_why")));
 			if (unranked)
 			{
 				String reason = whyNot(str(res, "last_raid_why"));
@@ -1023,6 +1023,12 @@ public class RankedPvmPlugin extends Plugin
 			: "Raid done. Waiting for it to show up on runelogs...";
 	}
 
+	/** Only these reasons are fixed by going through the setup steps again. */
+	static boolean needsSetup(String why)
+	{
+		return why == null || "late".equals(why) || "partial".equals(why) || "no_damage".equals(why);
+	}
+
 	static String whyNot(String why)
 	{
 		if ("practice".equals(why))
@@ -1037,7 +1043,23 @@ public class RankedPvmPlugin extends Plugin
 		{
 			return "Your last raid wasn't ranked: part of it is missing from the log.";
 		}
-		return "Your last raid wasn't ranked: no one's Combat Logger sent it to runelogs.";
+		if ("solo".equals(why))
+		{
+			return "Solo raids don't count yet. Your rank is unchanged.";
+		}
+		if ("no_damage".equals(why))
+		{
+			return "Your last raid wasn't ranked: your teammate's log couldn't see your damage. Turn on your own Combat Logger, or join their RuneLite party before the raid.";
+		}
+		if ("no_data".equals(why))
+		{
+			return "Your last raid wasn't ranked: there aren't enough raids with your team size to compare it with yet.";
+		}
+		if ("other_name".equals(why))
+		{
+			return "Your last raid wasn't ranked: you signed up in Discord under a different name than this character.";
+		}
+		return "Your last raid wasn't ranked: we couldn't find it on runelogs. Check that Combat Logger has your runelogs key and live logging is on.";
 	}
 
 	static int[] placementOf(JsonElement el)
