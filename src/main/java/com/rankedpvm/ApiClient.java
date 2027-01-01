@@ -27,11 +27,23 @@ class ApiClient
 
 	private final OkHttpClient http;
 	private final Gson gson;
+	private volatile boolean closed;
 
 	ApiClient(OkHttpClient http, Gson gson)
 	{
 		this.http = http;
 		this.gson = gson;
+	}
+
+	/** The plugin is being turned off: nothing is sent from here on. Every later call reports back null, as if the server was down. */
+	void close()
+	{
+		closed = true;
+	}
+
+	boolean isClosed()
+	{
+		return closed;
 	}
 
 	void newInstall(Consumer<JsonObject> done)
@@ -87,6 +99,11 @@ class ApiClient
 
 	private void send(Request request, Consumer<JsonObject> done)
 	{
+		if (closed)
+		{
+			done.accept(null);
+			return;
+		}
 		http.newCall(request).enqueue(new Callback()
 		{
 			@Override

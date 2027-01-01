@@ -63,7 +63,7 @@ public class PanelTest
 		String on = visible(p);
 		assertTrue(on.contains("1748 SR") && on.contains("&lt; you") && on.contains("[Open my report card]") && on.contains("[Delete my data]"));
 
-		p.showUploadsOff();
+		p.showUploadsOff(false);
 		settle();
 		String off = visible(p);
 		assertFalse(off, off.contains("1748 SR") || off.contains("&lt; you") || off.contains("[Open my report card]") || off.contains("[Delete my data]"));
@@ -71,6 +71,10 @@ public class PanelTest
 		assertTrue(noRankIcon(p));
 		assertFalse("empty headings", off.contains("YOUR TFA RANK") || off.contains("TAXPAYERS CLAN"));
 		assertTrue(on.contains("YOUR TFA RANK"));
+
+		p.showUploadsOff(true);		// this PC still has data on the server: it can be deleted without turning uploads back on
+		settle();
+		assertTrue(visible(p).contains("[Delete my data]"));
 
 		p.showLinkCode("ABC123");		// and they come back when there is something to show
 		p.showRank("Curator", 1748, 3, "ranked", "damage", "switch speed", 32, "Eye of the Archive", 82);
@@ -214,7 +218,7 @@ public class PanelTest
 		String t = visible(p);
 		assertTrue(t, t.contains("RECENT RAIDS") && t.contains("1723 SR") && t.contains("+5") && t.contains("-4") && t.contains("[Copy my rank card]"));
 		picture(p, "ranked");
-		p.showUploadsOff();
+		p.showUploadsOff(false);
 		settle();
 		assertFalse(visible(p).contains("RECENT RAIDS") || visible(p).contains("[Copy my rank card]"));
 	}

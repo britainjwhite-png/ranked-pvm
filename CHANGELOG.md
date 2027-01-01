@@ -7,6 +7,10 @@ Not yet on the Plugin Hub. Every change is in the [commit history](https://githu
 ### 1 January 2027
 
 - Ranks update sooner after a raid, and the panel says what it's waiting for.
+- Turning the plugin off stops all contact with the server at once. A room cut short by that is kept on your PC.
+- *Delete my data* works with uploads off too, and only says it's done when the server confirms it.
+- The upload setting and README now say what uploads are for (telling the server you raided), what linking Discord signs you up for,
+  and that the server keeps the team's runelogs stats for raids it ranks.
 
 ### 31 December 2026
 

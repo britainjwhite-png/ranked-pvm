@@ -21,7 +21,8 @@ tier. Ranks are worked out on the Ranked PvM server and update a few minutes aft
 | Nightly report cards, full breakdowns and tips to improve | | yes |
 | Clan ranks board | | yes |
 
-Nothing is shown during a fight. The plugin only records and shows results after a room ends.
+No fight help of any kind: no mechanics, timers, warnings or advice. Your stats show once a room ends. The only thing that can stay on
+screen in the raid is your own rank, if you turn that on.
 
 ## Features
 
@@ -59,12 +60,15 @@ front. What should give you confidence is the checking, which you can see and re
 
 Uploads are **off by default**. Turn on *Upload rooms for TFA ranks* to send rooms to `https://api.rankedpvm.com`.
 
+- **What it's for:** it tells the server who raided and when, so your rank updates soon after. Your rank is worked out from the raid on
+  runelogs, not from these numbers.
 - **Sent:** your own room record: room name and time, your character name, your damage, hits, specs, damage taken, deaths,
   gear item ids, attack animations, and HP/prayer/spec energy per tick.
 - **Never sent:** anything about other players (names, gear, positions), chat, your account details.
 - **Your character name** is sent as soon as uploads are on, so raids runelogs already has for you can be ranked right away.
 - **Linking** (Taxpayers members only): press *Get my link code* for a 6-letter code; typing `/link CODE` in the Taxpayers Discord ties this PC to your Discord
-  account. The server keeps only a fingerprint of this PC's key.
+  account. **That signs you up:** your rank goes on the clan's ranks board and your nightly report card is posted in the Discord, where members
+  can see it. `/unlink` stops both. The server keeps only a fingerprint of this PC's key.
 - **Your IP address** is seen by the server when you upload, as with any website. It is never written down or logged; to limit
   new installs, it's held in memory for an hour when it creates one. See [SECURITY.md](SECURITY.md).
 - **Combat Logger:** to tick off the setup checklist, the plugin looks at whether Combat Logger is on and whether its *Allow Live
@@ -78,11 +82,13 @@ Uploads are **off by default**. Turn on *Upload rooms for TFA ranks* to send roo
 - **Not kept:** IP addresses (held in memory for an hour only when one creates an install). The web server and the API keep no request logs.
 - **Checks on every upload:** the server refuses rooms it doesn't know, impossible lengths, rows of the wrong shape,
   and damage totals that don't add up to the hits listed. Each install can upload at most 60 rooms an hour.
-- **Ranks** are worked out from public raids on runelogs.com, so a raid only counts if Combat Logger logged it.
+- **Ranks** are worked out from public raids on runelogs.com, so a raid only counts if Combat Logger logged it. For those raids the
+  server also keeps the stats runelogs shows for the rest of the team, because your play is judged against the team's. That comes from
+  runelogs, never from this plugin.
 - **Party badges** are signed by the server with a private key that never leaves it. The plugin checks the signature,
   that the badge is under 48 hours old, and that it matches the teammate's name.
 
-To stop: turn uploads off. **To delete everything:** press *Delete my data* in the side panel. It removes your rooms, your
+To stop: turn uploads off. If you linked Discord, also type `/unlink` there. **To delete everything:** press *Delete my data* in the side panel. It removes your rooms, your
 Discord link and this PC's key from the server straight away, and turns uploads off. Weekly backups drop it within 28 days.
 The full privacy page is at [rankedpvm.com/privacy](https://rankedpvm.com/privacy/).
 

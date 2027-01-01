@@ -14,7 +14,7 @@ public interface RankedPvmConfig extends Config
 	@ConfigItem(
 		keyName = "saveRooms",
 		name = "Save room logs",
-		description = "Save a file with your own stats after each Fractured Archive room. Nothing is sent anywhere."
+		description = "Save a file with your own stats after each Fractured Archive room. This setting only writes files on your PC."
 	)
 	default boolean saveRooms()
 	{
@@ -24,7 +24,7 @@ public interface RankedPvmConfig extends Config
 	@ConfigItem(
 		keyName = "uploadRooms",
 		name = "Upload rooms for TFA ranks",
-		description = "Send your own stats for each room to the Ranked PvM server (api.rankedpvm.com) so they count toward your TFA rank. Raids also need the Combat Logger plugin (you or a teammate). Only your own stats are sent.",
+		description = "Send your character name and your own record of each room to the Ranked PvM server (api.rankedpvm.com). It tells the server you raided, so your rank updates. The rank itself is worked out from the raid on runelogs, so you or a teammate also need the Combat Logger plugin. Nothing about other players is sent.",
 		warning = "This feature submits your IP address to a 3rd-party server not controlled or verified by RuneLite developers",
 		position = 0
 	)

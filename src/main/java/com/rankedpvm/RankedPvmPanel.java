@@ -140,7 +140,7 @@ class RankedPvmPanel extends PluginPanel
 		body.add(deleteData);
 		add(body, BorderLayout.NORTH);
 		drawLadder();
-		showUploadsOff();
+		showUploadsOff(false);
 	}
 
 	/** The first thing a new player sees: what has to be on before a raid can be ranked. */
@@ -264,7 +264,8 @@ class RankedPvmPanel extends PluginPanel
 		return "<html><body style='width:170px'>" + text + "</body></html>";
 	}
 
-	void showUploadsOff()
+	/** @param canDelete this PC still has an install on the server, so "Delete my data" stays within reach */
+	void showUploadsOff(boolean canDelete)
 	{
 		later(() ->
 		{
@@ -278,7 +279,7 @@ class RankedPvmPanel extends PluginPanel
 			copyCard.setVisible(false);
 			recentBox.removeAll();
 			placement = null;
-			deleteData.setVisible(false);
+			deleteData.setVisible(canDelete);
 			currentTier = null;
 			unranked = false;
 			drawLadder();
@@ -290,7 +291,7 @@ class RankedPvmPanel extends PluginPanel
 		later(() -> status.setText(wrap(text)));
 	}
 
-	/** The delete button shows once this PC has sent something and uploads are on. */
+	/** The delete button shows once this PC has an install on the server. */
 	void showDelete(boolean available)
 	{
 		later(() -> deleteData.setVisible(available));
@@ -300,7 +301,7 @@ class RankedPvmPanel extends PluginPanel
 	{
 		later(() ->
 		{
-			link.setText(wrap("Type <b>/link " + code + "</b> in the Taxpayers Discord within 15 minutes, then press Refresh. That signs you up for report cards and the ranks board."));
+			link.setText(wrap("Type <b>/link " + code + "</b> in the Taxpayers Discord within 15 minutes, then press Refresh. That signs you up: your rank goes on the clan's board, and your nightly report card is posted in the Discord for members to see."));
 			newCode.setText("New code");
 			newCode.setVisible(true);
 		});

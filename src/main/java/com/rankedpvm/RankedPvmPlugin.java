@@ -77,7 +77,7 @@ import net.runelite.client.util.Text;
 /**
  * Ranked PvM: records the local player's own stats in each Fractured Archive room (saved in
  * .runelite/plugin-data/ranked-pvm). With "Upload rooms for TFA ranks" turned on (off by default), it sends those
- * stats to api.rankedpvm.com and shows the rank that comes back. Nothing is shown during a fight, and nothing about
+ * stats to api.rankedpvm.com and shows the rank that comes back. No fight help of any kind is shown, and nothing about
  * other players is recorded or sent; party rank badges are checked with a key shipped in the plugin.
  */
 @Slf4j
@@ -286,6 +286,7 @@ public class RankedPvmPlugin extends Plugin
 	@Override
 	protected void shutDown()
 	{
+		api.close();		// first, so a room cut short below is kept on this PC instead of sent
 		clientToolbar.removeNavigation(navButton);
 		overlayManager.remove(overlay);
 		if (refreshTask != null)
@@ -818,7 +819,7 @@ public class RankedPvmPlugin extends Plugin
 		breakdown = null;
 		cardUrl = null;
 		myBadge = null;
-		panel.showUploadsOff();
+		panel.showUploadsOff(secret != null);
 	}
 
 	private void forgetInstall()
@@ -853,7 +854,7 @@ public class RankedPvmPlugin extends Plugin
 	private void confirmDelete()
 	{
 		String s = secret;
-		if (s == null || !config.uploadRooms())
+		if (s == null)
 		{
 			return;
 		}
@@ -867,14 +868,16 @@ public class RankedPvmPlugin extends Plugin
 		}
 		api.deleteMe(s, res ->
 		{
-			if (res == null)
+			// 401: the server doesn't know this PC any more, so there is nothing left to delete
+			if (res == null || res.has("refused") && res.get("refused").getAsInt() != 401)
 			{
-				panel.showStatus("Couldn't reach the server, so nothing was deleted. Try again in a few minutes.");
+				panel.showStatus("The server didn't confirm, so your data may still be there. Try again in a few minutes.");
 				return;
 			}
 			justDeleted = true;
 			forgetInstall();
-			configManager.setConfiguration(RankedPvmConfig.GROUP, "uploadRooms", false);	// refreshState() then confirms it in the panel
+			configManager.setConfiguration(RankedPvmConfig.GROUP, "uploadRooms", false);	
+			executor.submit(this::refreshState);		// confirms it in the panel, also when uploads were off already
 		});
 	}
 
@@ -1003,7 +1006,7 @@ public class RankedPvmPlugin extends Plugin
 		needsHello = false;
 		api.hello(s, name, res ->
 		{
-			if (res != null && res.has("looking_up") && res.get("looking_up").getAsBoolean())
+			if (!api.isClosed() && res != null && res.has("looking_up") && res.get("looking_up").getAsBoolean())
 			{
 				panel.showStatus("Looking for your past raids on runelogs...");
 				stopUpdatePoll();
@@ -1210,7 +1213,7 @@ public class RankedPvmPlugin extends Plugin
 			{
 				executor.submit(this::sendPending);
 				refreshMe();
-				if (res.has("rank_updating") && res.get("rank_updating").getAsBoolean())
+				if (!api.isClosed() && res.has("rank_updating") && res.get("rank_updating").getAsBoolean())
 				{
 					// the server re-rates a few minutes after the raid (once Combat Logger's upload is on runelogs): check back
 					panel.showStatus(updatingText("waiting"));
