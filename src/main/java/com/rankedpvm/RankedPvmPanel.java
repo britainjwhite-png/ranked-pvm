@@ -58,6 +58,11 @@ class RankedPvmPanel extends PluginPanel
 	private final java.awt.Component recentGap = Box.createVerticalStrut(12);
 	private static final Color DONE = new Color(0x5fcf8a);
 	private static final Color GOLD = new Color(232, 180, 60);
+	/** one line from the server for everyone, e.g. that it's preseason */
+	private final JLabel note = label("", FontManager.getRunescapeSmallFont(), Color.LIGHT_GRAY);
+	/** why SR moved with the last raid, and how many raids were logged: shown under the rank */
+	private String why;
+	private String logged;
 	private final JPanel setupBox = new JPanel();
 	private final JLabel loggerStep = label("", FontManager.getRunescapeSmallFont(), Color.WHITE);
 	private final JLabel liveStep = label("", FontManager.getRunescapeSmallFont(), Color.WHITE);
@@ -85,6 +90,9 @@ class RankedPvmPanel extends PluginPanel
 		body.add(label("Ranked PvM", FontManager.getRunescapeBoldFont(), Color.WHITE));
 		body.add(Box.createVerticalStrut(4));
 		body.add(status);
+		note.setBorder(BorderFactory.createEmptyBorder(6, 0, 0, 0));
+		note.setVisible(false);
+		body.add(note);
 		body.add(Box.createVerticalStrut(12));
 		loggerNote.setBorder(BorderFactory.createEmptyBorder(0, 0, 12, 0));
 		body.add(loggerNote);
@@ -160,7 +168,7 @@ class RankedPvmPanel extends PluginPanel
 			setupBox.add(l);
 		}
 		setupBox.add(Box.createVerticalStrut(8));
-		setupBox.add(label(narrow("Only one player in the raid needs Combat Logger, if you're all in the same RuneLite party."),
+		setupBox.add(label(narrow("Your own Combat Logger is the surest way. A teammate's works too, but only if you're in their RuneLite party."),
 			FontManager.getRunescapeSmallFont(), Color.LIGHT_GRAY));
 		setupBox.add(Box.createVerticalStrut(8));
 		setupGuide.setAlignmentX(LEFT_ALIGNMENT);
@@ -207,7 +215,7 @@ class RankedPvmPanel extends PluginPanel
 			step(liveStep, live, live ? "Live logging is on (it also needs your runelogs key)"
 				: "In its settings, tick <b>Allow Live Logging</b> and add your free runelogs key");
 			step(uploadStep, uploads, uploads ? "Uploads are on" : "In this plugin's settings, turn on <b>Upload rooms for TFA ranks</b>");
-			step(rankStep, false, "Finish a raid. Your rank shows a few minutes later");
+			step(rankStep, false, "Finish 6 raids to get a tier. SR shows from the first");
 		});
 	}
 
@@ -279,6 +287,7 @@ class RankedPvmPanel extends PluginPanel
 			copyCard.setVisible(false);
 			recentBox.removeAll();
 			placement = null;
+			note.setVisible(false);
 			deleteData.setVisible(canDelete);
 			currentTier = null;
 			unranked = false;
@@ -326,6 +335,25 @@ class RankedPvmPanel extends PluginPanel
 		{
 			placement = done;
 			heading = predicted;
+		});
+	}
+
+	void showNote(String text)
+	{
+		later(() ->
+		{
+			note.setText(text == null ? "" : wrap(text));
+			note.setVisible(text != null);
+		});
+	}
+
+	/** Call before showRank. @param reasons e.g. "Damage -9, Specs +2", or null; @param coverage e.g. "Logged 14 of 22 raids", or null */
+	void showWhy(String reasons, String coverage)
+	{
+		later(() ->
+		{
+			why = reasons;
+			logged = coverage;
 		});
 	}
 
@@ -380,7 +408,7 @@ class RankedPvmPanel extends PluginPanel
 			{
 				rank.setText("Not ranked yet");
 				rank.setIcon(null);
-				rankDetail.setText(wrap("Follow the steps above, then raid. Your rank shows a few minutes after."));
+				rankDetail.setText(wrap("Follow the steps above, then raid. SR shows from your first raid, your tier after 6."));
 				return;
 			}
 			if (placement != null)
@@ -402,6 +430,14 @@ class RankedPvmPanel extends PluginPanel
 			if (change != null && change != 0)
 			{
 				sb.append(change > 0 ? "+" : "").append(change).append(" SR from your last raid<br>");
+				if (why != null)
+				{
+					sb.append(why).append("<br>");
+				}
+				if (change < 0)
+				{
+					sb.append("You're measured against your own usual, so a decent raid can still cost a little.<br>");
+				}
 			}
 			if (nextTier != null && srToNext != null)
 			{
@@ -418,6 +454,10 @@ class RankedPvmPanel extends PluginPanel
 			if (workOn != null)
 			{
 				sb.append("Work on: ").append(workOn).append("<br>");
+			}
+			if (logged != null)
+			{
+				sb.append(logged).append("<br>");
 			}
 			if (raids != null)
 			{

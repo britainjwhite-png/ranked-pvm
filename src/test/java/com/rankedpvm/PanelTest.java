@@ -263,4 +263,49 @@ public class PanelTest
 			assertNull(ApiClient.refusal(code));
 		}
 	}
+
+	/** A drop in SR says what caused it, and a preseason line can be shown to everyone. */
+	@Test
+	public void saysWhySrMoved() throws Exception
+	{
+		com.google.gson.JsonObject why = new com.google.gson.Gson().fromJson("{'damage':-9.2,'spec use':2.4,'uptime':0.2}", com.google.gson.JsonObject.class);
+		assertEquals("Damage -9, Specs +2", RankedPvmPlugin.whyLine(why));
+		assertNull(RankedPvmPlugin.whyLine(null));
+		com.google.gson.JsonObject c = new com.google.gson.Gson().fromJson("{'kc_gained':22,'logged':14,'share':0.64}", com.google.gson.JsonObject.class);
+		assertEquals("Logged 14 of your last 22 raids", RankedPvmPlugin.coverageLine(c));
+		assertNull(RankedPvmPlugin.coverageLine(null));
+		assertTrue(RankedPvmPlugin.sameName("High-Bred", "high bred") && !RankedPvmPlugin.sameName("Main", "Alt"));
+		RankedPvmPanel p = new RankedPvmPanel();
+		p.showNote("Preseason: ranks are still settling.");
+		p.showWhy("Damage -9, Specs +2", "Logged 14 of your last 22 raids");
+		p.showRank("Warden", 1623, -7, "ranked", "specs", "damage", 32, "Curator", 94);
+		settle();
+		String v = visible(p);
+		assertTrue(v, v.contains("Preseason") && v.contains("Damage -9, Specs +2") && v.contains("own usual") && v.contains("Logged 14 of your last 22"));
+		if (System.getProperty("panelShot") != null || System.getenv("PANEL_SHOT") != null)
+		{
+			p.setSize(225, 900);
+			layoutAll(p);
+			java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(225, 900, java.awt.image.BufferedImage.TYPE_INT_RGB);
+			p.paint(img.createGraphics());
+			javax.imageio.ImageIO.write(img, "png", new java.io.File(System.getenv("PANEL_SHOT")));
+		}
+		p.showWhy(null, null);
+		p.showRank("Warden", 1630, 7, "ranked", "specs", "damage", 33, "Curator", 87);
+		p.showNote(null);
+		settle();
+		assertFalse(visible(p).contains("own usual") || visible(p).contains("Logged 14"));
+	}
+
+	private static void layoutAll(java.awt.Container c)
+	{
+		c.doLayout();
+		for (java.awt.Component x : c.getComponents())
+		{
+			if (x instanceof java.awt.Container)
+			{
+				layoutAll((java.awt.Container) x);
+			}
+		}
+	}
 }

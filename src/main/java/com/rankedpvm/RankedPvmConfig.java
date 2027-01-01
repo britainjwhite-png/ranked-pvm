@@ -116,6 +116,6 @@ public interface RankedPvmConfig extends Config
 	)
 	default boolean chatSummary()
 	{
-		return true;
+		return false;
 	}
 }

@@ -9,6 +9,10 @@ Not yet on the Plugin Hub. Every change is in the [commit history](https://githu
 - Ranks update sooner after a raid, and the panel says what it's waiting for.
 - When a raid isn't ranked, the panel gives the real reason within about 25 minutes: solo raid, damage not in the log, signed up under
   another name, or not found on runelogs. It used to take 90 minutes and always blame Combat Logger.
+- The panel says why your SR moved with the last raid (e.g. "Damage -9, Specs +2"), how many of your recent raids were logged, and that it's preseason.
+- On another character, the overlay and party no longer show the first one's rank.
+- If the server doesn't know this PC any more, rooms that weren't sent yet are kept.
+- *Room summary in chat* is off by default.
 - Turning the plugin off stops all contact with the server at once. A room cut short by that is kept on your PC.
 - *Delete my data* works with uploads off too, and only says it's done when the server confirms it.
 - The upload setting and README now say what uploads are for (telling the server you raided), what linking Discord signs you up for,

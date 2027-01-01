@@ -317,7 +317,13 @@ public class RankedPvmPlugin extends Plugin
 		}
 		if (me.getName() != null && !me.getName().equals(myName))
 		{
+			boolean switched = myName != null;
 			myName = me.getName();
+			if (switched)
+			{
+				clearOverlay();		// never show one character's rank on another
+				executor.submit(this::refreshMe);
+			}
 		}
 		if (needsHello && myName != null)
 		{
@@ -804,6 +810,44 @@ public class RankedPvmPlugin extends Plugin
 		refreshMe();
 	}
 
+	/** No rank on screen, on the card or for the party. */
+	private void clearOverlay()
+	{
+		overlayTier = null;
+		overlaySr = null;
+		overlayPlacement = null;
+		overlayToNext = null;
+		overlayNextTier = null;
+		overlayFloor = null;
+		breakdown = null;
+		cardInfo = null;
+		myBadge = null;
+	}
+
+	/** OSRS names treat space, hyphen and underscore alike. */
+	static boolean sameName(String a, String b)
+	{
+		return Text.toJagexName(a).equalsIgnoreCase(Text.toJagexName(b));
+	}
+
+	/** "Damage -9, Specs +2": what moved SR with the last raid, biggest first; null if nothing did. */
+	static String whyLine(JsonElement why)
+	{
+		List<String[]> parts = whyParts(why);
+		return parts.isEmpty() ? null : parts.stream().map(p -> p[0] + " " + p[1]).collect(Collectors.joining(", "));
+	}
+
+	/** "Logged 14 of 22 raids since 2 Dec", from the server's count of kills against logs; null if it has none. */
+	static String coverageLine(JsonElement c)
+	{
+		if (c == null || !c.isJsonObject() || num(c.getAsJsonObject(), "logged") == null || num(c.getAsJsonObject(), "kc_gained") == null)
+		{
+			return null;
+		}
+		int kills = num(c.getAsJsonObject(), "kc_gained");
+		return "Logged " + Math.min(num(c.getAsJsonObject(), "logged"), kills) + " of your last " + kills + " raids";
+	}
+
 	/** Uploads are off: show nothing from the server any more, in the panel, on screen or to the party. */
 	private void forgetRank()
 	{
@@ -822,7 +866,7 @@ public class RankedPvmPlugin extends Plugin
 		panel.showUploadsOff(secret != null);
 	}
 
-	private void forgetInstall()
+	private void forgetInstall(boolean andRooms)
 	{
 		secret = null;
 		forgetRank();
@@ -832,7 +876,7 @@ public class RankedPvmPlugin extends Plugin
 			{
 				getPluginDirectory().join("install.json").deleteIfExists();
 				Filepath dir = getPluginDirectory().join("pending");
-				if (dir.exists())
+				if (andRooms && dir.exists())
 				{
 					try (Stream<Filepath> st = dir.walk(1))
 					{
@@ -875,7 +919,7 @@ public class RankedPvmPlugin extends Plugin
 				return;
 			}
 			justDeleted = true;
-			forgetInstall();
+			forgetInstall(true);
 			configManager.setConfiguration(RankedPvmConfig.GROUP, "uploadRooms", false);	
 			executor.submit(this::refreshState);		// confirms it in the panel, also when uploads were off already
 		});
@@ -894,14 +938,14 @@ public class RankedPvmPlugin extends Plugin
 			{
 				return;		// turned off while the answer was on its way
 			}
-			if (res != null && res.has("refused"))
+			if (res != null && res.has("refused") && res.get("refused").getAsInt() == 401)
 			{
-				// the server no longer knows this install (its data was deleted): start fresh next time
-				forgetInstall();
-				panel.showStatus("This PC's data was deleted from the server. Press Refresh to start again.");
+				// the server doesn't know this install: its data was deleted, or the server was restored from a backup. Rooms not sent yet stay here.
+				forgetInstall(false);
+				panel.showStatus("The server doesn't know this PC any more. Press Refresh to connect again. Rooms not sent yet are kept.");
 				return;
 			}
-			if (res == null)
+			if (res == null || res.has("refused"))
 			{
 				panel.showStatus("Can't reach the Ranked PvM server right now. Your rooms are kept on this PC and sent later.");
 				return;
@@ -939,7 +983,7 @@ public class RankedPvmPlugin extends Plugin
 			{
 				String reason = whyNot(str(res, "last_raid_why"));
 				panel.showStatus(reason);
-				if (waitingForRank)
+				if (waitingForRank && !isInRaid())		// already in the next raid: the panel has it
 				{
 					chat(reason);
 				}
@@ -948,6 +992,7 @@ public class RankedPvmPlugin extends Plugin
 			{
 				waitingForRank = false;
 			}
+			panel.showNote(str(res, "note"));
 			JsonElement rk = res.get("rank");
 			if (rk != null && rk.isJsonObject())
 			{
@@ -955,6 +1000,7 @@ public class RankedPvmPlugin extends Plugin
 				int[] placement = placementOf(o.get("placement"));
 				panel.showPlacement(placement, str(o, "predicted_tier"));
 				panel.showRecent(recentFrom(o.get("recent"), placement != null));
+				panel.showWhy(whyLine(o.get("why")), coverageLine(o.get("log_coverage")));
 				panel.showRank(str(o, "tier"), num(o, "sr"), num(o, "sr_change"), str(o, "status"), str(o, "best"), str(o, "work_on"), num(o, "raids"),
 					str(o, "next_tier"), num(o, "sr_to_next"));
 				Integer sr = num(o, "sr");
@@ -980,12 +1026,16 @@ public class RankedPvmPlugin extends Plugin
 				panel.showCardLink(cardUrl != null);
 				JsonElement b = res.get("badge");
 				myBadge = b != null && b.isJsonObject() ? b.getAsJsonObject() : null;
+				if (name != null && myName != null && !sameName(name, myName))
+				{
+					clearOverlay();		// this is another character of theirs: the panel says whose, the overlay and party don't get it
+					panel.showStatus("This is the rank of " + name + ".");
+				}
 				shareMyRank();
 			}
 			else
 			{
-				cardInfo = null;
-				overlayPlacement = null;
+				clearOverlay();
 				panel.showCopy(false);
 				panel.showPlacement(null, null);
 				panel.showRecent(null);
@@ -1120,7 +1170,16 @@ public class RankedPvmPlugin extends Plugin
 		{
 			return;
 		}
+		breakdown = new Breakdown(change, whyParts(why));
+	}
+
+	private static List<String[]> whyParts(JsonElement why)
+	{
 		List<Object[]> rows = new ArrayList<>();
+		if (why == null || !why.isJsonObject())
+		{
+			return new ArrayList<>();
+		}
 		for (Map.Entry<String, JsonElement> e : why.getAsJsonObject().entrySet())
 		{
 			int v = (int) Math.round(e.getValue().getAsDouble());
@@ -1136,7 +1195,7 @@ public class RankedPvmPlugin extends Plugin
 			int v = (Integer) r[1];
 			parts.add(new String[]{(String) r[0], (v > 0 ? "+" : "") + v});
 		}
-		breakdown = new Breakdown(change, parts);
+		return parts;
 	}
 
 	private static String label(String skill)
